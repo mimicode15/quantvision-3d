@@ -1,7 +1,11 @@
 import type { Vec3 } from "../math/quantum";
 import type { Noise } from "../math/decoherence";
 
-const BASE_URL: string = import.meta.env?.VITE_API_URL ?? "http://localhost:8000";
+const RAW_URL: string | undefined = import.meta.env?.VITE_API_URL;
+const BASE_URL: string = (RAW_URL ?? (import.meta.env?.DEV ? "http://localhost:8000" : "")).replace(
+  /\/+$/,
+  "",
+);
 
 export interface NoiseRequest extends Noise {
   theta: number;
@@ -24,6 +28,7 @@ export async function evolveOnServer(
   req: NoiseRequest,
   { baseUrl = BASE_URL, timeoutMs = 3000, fetchImpl = fetch }: Options = {},
 ): Promise<NoiseReply> {
+  if (!baseUrl) throw new Error("no backend configured");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -60,4 +65,10 @@ export async function checkAgainstServer(
   } catch {
     return { status: "offline" };
   }
+}
+
+/** Fire-and-forget ping so a sleeping free-tier server starts waking up. */
+export function wakeServer(baseUrl: string = BASE_URL): void {
+  if (!baseUrl) return;
+  fetch(`${baseUrl}/health`).catch(() => {});
 }

@@ -23,9 +23,12 @@ app = FastAPI(
 )
 
 _origins = os.environ.get("QV_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
+_origin_regex = os.environ.get("QV_CORS_ORIGIN_REGEX") or None
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in _origins.split(",") if o.strip()],
+    allow_origin_regex=_origin_regex,
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
