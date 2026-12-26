@@ -1,17 +1,35 @@
 @import "tailwindcss";
 
+/* Montserrat (400/500/600) is requested by index.html. No @import here: an @import placed
+   after Tailwind's expanded rules would be ignored by the browser. */
+
 /* Design tokens. `static` keeps every variable available to the plain CSS below. */
 @theme static {
-  --color-cream: #fdfbf7;
-  --color-cream-muted: #f4efe6;
-  --color-teal-pale: #a8dadc;
-  --color-teal-deep: #4e9b9a;
-  --color-violet-vector: #7c3aed;
-  --color-violet-deep: #5b21b6;
-  --color-espresso: #1f2937;
-  --font-display: "Michroma", sans-serif;
-  --font-mono: "Syne Mono", ui-monospace, monospace;
-  --font-sans: "Inter", system-ui, sans-serif;
+  /* Editorial Lab Notebook tokens (Day 2). */
+  --bg-canvas: #f7f4ec;
+  --bg-surface: #efece2;
+  --bg-elevated: #faf8f3;
+  --ink-primary: #181816;
+  --ink-secondary: #57544d;
+  --accent-primary: #7c63d8;
+  --accent-primary-hover: #6d54c8;
+  --accent-secondary: #3a827d;
+  --border-hairline: rgb(24 24 22 / 0.15);
+  --border-strong: rgb(24 24 22 / 0.32);
+  --grid-line: rgb(24 24 22 / 0.045);
+  --font-serif: "Times New Roman", Times, serif;
+  --font-sans: "Montserrat", -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Legacy names kept so every existing rule keeps working; each maps onto a token above. */
+  --color-cream: var(--bg-canvas);
+  --color-cream-muted: var(--bg-surface);
+  --color-teal-pale: rgb(58 130 125 / 0.32);
+  --color-teal-deep: var(--accent-secondary);
+  --color-violet-vector: var(--accent-primary);
+  --color-violet-deep: var(--accent-primary-hover);
+  --color-espresso: var(--ink-primary);
+  --font-display: var(--font-serif);
+  --font-mono: var(--font-sans);
 }
 
 html,
@@ -23,21 +41,14 @@ body,
 body {
   margin: 0;
   overflow: hidden;
-  background: var(--color-cream);
-  color: var(--color-espresso);
+  background-color: var(--bg-canvas);
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 28px 28px;
+  color: var(--ink-primary);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
-}
-
-/* Paper grain: a faint SVG noise layer over everything, never blocking clicks. */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  pointer-events: none;
-  opacity: 0.03;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 }
 
 /* ---------- layout ---------- */
@@ -65,7 +76,7 @@ body::before {
 
 .qv-subtitle {
   margin: 6px 0 0;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 12px;
   opacity: 0.75;
 }
@@ -97,7 +108,7 @@ body::before {
   margin: 0;
   padding: 24px;
   text-align: center;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 13px;
 }
 
@@ -114,7 +125,7 @@ body::before {
   right: 20px;
   bottom: 16px;
   margin: 0;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 11px;
   opacity: 0.65;
   pointer-events: none;
@@ -151,18 +162,17 @@ body::before {
 .qv-card {
   padding: 12px 14px 14px;
   background: var(--color-cream-muted);
-  border: 1px solid rgb(168 218 220 / 0.5);
+  border: 1px solid var(--border-hairline);
   border-radius: 3px;
-  box-shadow: 2px 2px 0 rgb(31 41 55 / 0.08);
 }
 
 .qv-card h2 {
   margin: 0 0 10px;
   padding-bottom: 6px;
-  border-bottom: 1px solid rgb(168 218 220 / 0.7);
-  font-family: var(--font-display);
-  font-size: 10px;
-  font-weight: 400;
+  border-bottom: 1px solid var(--border-hairline);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
@@ -172,7 +182,7 @@ body::before {
   grid-template-columns: repeat(3, 1fr);
   gap: 8px 10px;
   margin: 0;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
 }
 
 .qv-readout__grid dt {
@@ -189,7 +199,7 @@ body::before {
 .qv-readout__note {
   min-height: 1.2em;
   margin: 10px 0 0;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 12px;
   color: var(--color-violet-deep);
 }
@@ -204,12 +214,12 @@ body::before {
 }
 
 .qv-row__label {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 15px;
 }
 
 .qv-row__value {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 12px;
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -243,20 +253,20 @@ body::before {
   width: 18px;
   height: 18px;
   margin-top: -7px;
-  border: 2px solid var(--color-cream);
-  border-radius: 50%;
-  background: var(--color-violet-vector);
-  box-shadow: 0 0 0 1px var(--color-violet-deep);
+  border: 2px solid var(--bg-canvas);
+  border-radius: 2px;
+  background: var(--accent-primary);
+  outline: 1px solid var(--accent-primary);
 }
 
 .qv-range::-moz-range-thumb {
   box-sizing: border-box;
   width: 18px;
   height: 18px;
-  border: 2px solid var(--color-cream);
-  border-radius: 50%;
-  background: var(--color-violet-vector);
-  box-shadow: 0 0 0 1px var(--color-violet-deep);
+  border: 2px solid var(--bg-canvas);
+  border-radius: 2px;
+  background: var(--accent-primary);
+  outline: 1px solid var(--accent-primary);
 }
 
 .qv-range:focus-visible {
@@ -277,27 +287,26 @@ body::before {
   min-width: 40px;
   height: 40px;
   padding: 0 12px;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 14px;
   color: var(--color-espresso);
   background: var(--color-cream);
   border: 1px solid var(--color-espresso);
   border-radius: 3px;
-  box-shadow: 2px 2px 0 rgb(31 41 55 / 0.12);
   cursor: pointer;
   transition:
     transform 80ms,
-    box-shadow 80ms,
-    background 120ms;
+    background 120ms,
+    border-color 120ms;
 }
 
 .qv-btn:hover {
-  background: #fff;
+  background: var(--bg-elevated);
+  border-color: var(--accent-primary);
 }
 
 .qv-btn:active {
-  transform: translate(1px, 1px);
-  box-shadow: 1px 1px 0 rgb(31 41 55 / 0.12);
+  transform: translateY(1px);
 }
 
 .qv-btn:focus-visible {
@@ -306,7 +315,7 @@ body::before {
 }
 
 .qv-btn--primary {
-  color: #fff;
+  color: var(--bg-elevated);
   background: var(--color-violet-vector);
   border-color: var(--color-violet-deep);
 }
@@ -341,12 +350,9 @@ body::before {
   box-sizing: border-box;
   width: 168px;
   padding: 10px 10px 8px;
-  background: rgb(253 251 247 / 0.78);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgb(168 218 220 / 0.7);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
   border-radius: 3px;
-  box-shadow: 2px 2px 0 rgb(31 41 55 / 0.08);
 }
 
 .qv-cam__head {
@@ -355,14 +361,14 @@ body::before {
   justify-content: space-between;
   margin-bottom: 8px;
   padding-bottom: 6px;
-  border-bottom: 1px solid rgb(168 218 220 / 0.7);
+  border-bottom: 1px solid var(--border-hairline);
 }
 
 .qv-cam__head h2 {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 10px;
-  font-weight: 400;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
@@ -371,13 +377,13 @@ body::before {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--color-teal-pale);
-  border: 1px solid var(--color-teal-deep);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
 }
 
 .qv-cam__dot[data-state="running"] {
-  background: var(--color-violet-vector);
-  border-color: var(--color-violet-deep);
+  background: var(--accent-secondary);
+  border-color: var(--accent-secondary);
 }
 
 .qv-cam__dot[data-state="requesting"],
@@ -386,8 +392,8 @@ body::before {
 }
 
 .qv-cam__dot[data-state="error"] {
-  background: #b45309;
-  border-color: #78350f;
+  background: var(--ink-primary);
+  border-color: var(--ink-primary);
 }
 
 .qv-cam__frame {
@@ -395,7 +401,7 @@ body::before {
   aspect-ratio: 4 / 3;
   overflow: hidden;
   background: var(--color-cream-muted);
-  border: 1px solid rgb(168 218 220 / 0.7);
+  border: 1px solid var(--border-hairline);
   border-radius: 2px;
 }
 
@@ -425,13 +431,23 @@ body::before {
 
 .qv-cam__idle {
   position: absolute;
-  inset: 0;
+  inset: 5px;
   display: grid;
   place-items: center;
   margin: 0;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  opacity: 0.65;
+  background: var(--bg-canvas);
+  border: 1px dashed var(--border-strong);
+  border-radius: 2px;
+  color: var(--ink-secondary);
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 13px;
+}
+
+.qv-cam:not([data-state="running"]) .qv-cam__frame {
+  background: var(--bg-canvas);
+  border-style: dashed;
+  border-color: var(--border-strong);
 }
 
 .qv-cam[data-state="running"] .qv-cam__idle {
@@ -446,13 +462,14 @@ body::before {
 }
 
 .qv-cam[data-state="error"] .qv-cam__status {
-  color: #78350f;
+  color: var(--ink-primary);
+  font-weight: 600;
 }
 
 .qv-cam__stats {
   min-height: 1.2em;
   margin: 2px 0 6px;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 11px;
   color: var(--color-violet-deep);
 }
@@ -470,7 +487,7 @@ body::before {
 
 .qv-cam__privacy {
   margin: 6px 0 0;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 10px;
   opacity: 0.6;
 }
@@ -526,7 +543,7 @@ body::before {
   height: 4px;
   margin: 4px 0;
   overflow: hidden;
-  background: rgb(168 218 220 / 0.5);
+  background: rgb(58 130 125 / 0.24);
   border-radius: 2px;
 }
 
@@ -540,7 +557,7 @@ body::before {
 .qv-cam__pinch {
   min-height: 1.2em;
   margin: 0;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 10px;
   opacity: 0.7;
 }
@@ -584,9 +601,10 @@ body::before {
   margin: 2px 0;
 }
 
-/* Numbers use KaTeX's monospace class; point it at Syne Mono so the columns line up. */
+/* Numbers use KaTeX's monospace class; point it at Montserrat with tabular figures so the columns line up. */
 .qv-hud .katex .mathtt {
-  font-family: var(--font-mono), "KaTeX_Typewriter", monospace;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
 }
 
 .qv-hud__general {
@@ -606,7 +624,7 @@ body::before {
   grid-template-columns: 34px 1fr 44px;
   align-items: center;
   gap: 8px;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 12px;
 }
 
@@ -619,7 +637,7 @@ body::before {
   height: 6px;
   overflow: hidden;
   border-radius: 3px;
-  background: rgb(168 218 220 / 0.5);
+  background: rgb(58 130 125 / 0.24);
 }
 
 .qv-hud__bar > span {
@@ -631,7 +649,7 @@ body::before {
 
 .qv-hud__purity {
   margin: 4px 0 10px;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 11px;
   opacity: 0.75;
 }
@@ -684,7 +702,7 @@ body::before {
 
 .qv-reality__limit {
   margin: 0;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 10px;
   opacity: 0.65;
 }
@@ -692,7 +710,7 @@ body::before {
 .qv-reality__purity {
   min-height: 1.2em;
   margin: 10px 0 0;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 12px;
   color: var(--color-violet-deep);
 }
@@ -700,13 +718,14 @@ body::before {
 .qv-reality__check {
   min-height: 1.2em;
   margin: 4px 0 0;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 10px;
   opacity: 0.7;
 }
 
 .qv-reality__check[data-status="differ"] {
-  color: #78350f;
+  color: var(--ink-primary);
+  font-weight: 600;
   opacity: 1;
 }
 /* ---------- landing page and docs drawer (Day 8) ---------- */
@@ -774,7 +793,7 @@ a.qv-btn {
 
 .qv-home__eyebrow {
   margin: 0 0 10px;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 13px;
   color: var(--color-teal-deep);
 }
@@ -828,10 +847,8 @@ a.qv-btn {
 
 .qv-glass {
   padding: 16px 18px;
-  background: rgb(244 239 230 / 0.7);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  border: 1px solid rgb(78 155 154 / 0.35);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
   border-radius: 4px;
 }
 
@@ -859,7 +876,7 @@ a.qv-btn {
 
 .qv-home__note {
   margin: 14px 0 0;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 12px;
   color: var(--color-violet-deep);
 }
@@ -872,7 +889,7 @@ a.qv-btn {
   gap: 16px;
   margin-top: 48px;
   padding-top: 20px;
-  border-top: 1px solid rgb(168 218 220 / 0.7);
+  border-top: 1px solid var(--border-hairline);
   font-size: 13px;
 }
 
@@ -905,7 +922,7 @@ a.qv-btn {
 .qv-drawer__backdrop {
   position: absolute;
   inset: 0;
-  background: rgb(31 41 55 / 0.35);
+  background: rgb(24 24 22 / 0.32);
   opacity: 0;
   transition: opacity 180ms;
 }
@@ -924,8 +941,7 @@ a.qv-btn {
   box-sizing: border-box;
   width: min(440px, 100%);
   background: var(--color-cream);
-  border-left: 1px solid rgb(78 155 154 / 0.5);
-  box-shadow: -4px 0 0 rgb(31 41 55 / 0.06);
+  border-left: 1px solid var(--border-hairline);
   transform: translateX(100%);
   transition: transform 220ms ease-out;
 }
@@ -939,7 +955,7 @@ a.qv-btn {
   align-items: center;
   justify-content: space-between;
   padding: 14px 18px;
-  border-bottom: 1px solid rgb(168 218 220 / 0.7);
+  border-bottom: 1px solid var(--border-hairline);
 }
 
 .qv-drawer__head h2 {
@@ -961,17 +977,17 @@ a.qv-btn {
   gap: 6px;
   padding: 10px 18px;
   overflow-x: auto;
-  border-bottom: 1px solid rgb(168 218 220 / 0.4);
+  border-bottom: 1px solid var(--border-hairline);
 }
 
 .qv-drawer__link {
   flex: none;
   padding: 6px 10px;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 11px;
   color: var(--color-espresso);
   background: var(--color-cream-muted);
-  border: 1px solid rgb(78 155 154 / 0.4);
+  border: 1px solid var(--border-hairline);
   border-radius: 3px;
   cursor: pointer;
 }
@@ -1022,7 +1038,7 @@ a.qv-btn {
   padding: 4px 8px;
   overflow-x: auto;
   background: var(--color-cream-muted);
-  border: 1px solid rgb(168 218 220 / 0.5);
+  border: 1px solid var(--border-hairline);
   border-radius: 3px;
   font-size: 13px;
 }
@@ -1033,7 +1049,7 @@ a.qv-btn {
 
 .qv-doc__math figcaption {
   margin-bottom: 4px;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 11px;
   opacity: 0.7;
 }
@@ -1052,13 +1068,13 @@ a.qv-btn {
   transform: translateX(-50%);
   z-index: 40;
   padding: 8px 10px;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 11px;
   line-height: 1.5;
   white-space: pre;
   color: var(--color-espresso);
-  background: rgb(244 239 230 / 0.92);
-  border: 1px solid rgb(78 155 154 / 0.5);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
   border-radius: 3px;
   pointer-events: none;
 }
@@ -1089,9 +1105,9 @@ a.qv-btn {
   line-height: 1.45;
   color: var(--color-espresso);
   background: var(--color-cream);
-  border: 1px solid #b45309;
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--accent-primary);
   border-radius: 4px;
-  box-shadow: 0 4px 0 rgb(31 41 55 / 0.08);
 }
 
 .qv-toast p {
@@ -1099,8 +1115,61 @@ a.qv-btn {
 }
 
 .qv-toast .qv-toast__detail {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 11px;
   opacity: 0.7;
   overflow-wrap: anywhere;
+}
+
+/* ---------- Day 2: editorial ink hierarchy ---------- */
+.qv-subtitle,
+.qv-hint,
+.qv-readout__grid dt,
+.qv-cam__status,
+.qv-cam__mode,
+.qv-cam__pinch,
+.qv-cam__privacy,
+.qv-hud__general,
+.qv-hud__purity,
+.qv-reality__intro,
+.qv-reality__limit,
+.qv-reality__check,
+.qv-doc__math figcaption,
+.qv-toast__detail {
+  color: var(--ink-secondary);
+  opacity: 1;
+}
+
+.qv-cam__stats,
+.qv-cam__pinch,
+.qv-cam__privacy {
+  font-family: var(--font-sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.qv-cam__stats {
+  color: var(--accent-secondary);
+  font-weight: 500;
+}
+
+.qv-cam[data-gesture="steering"] .qv-cam__mode {
+  color: var(--accent-secondary);
+}
+
+.qv-readout__note,
+.qv-reality__purity {
+  color: var(--accent-primary-hover);
+}
+
+.qv-card h2,
+.qv-drawer__head h2,
+.qv-doc h3 {
+  font-family: var(--font-sans);
+  font-weight: 600;
+}
+
+::selection {
+  background: rgb(124 99 216 / 0.22);
+  color: var(--ink-primary);
 }

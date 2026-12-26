@@ -135,6 +135,140 @@ export function createDominoHeading(text: string, signal: AbortSignal): HTMLHead
 }
 
 /**
+ * Ink-on-paper micro-interactions (Day 2).
+ * Flat drafting-ink motion only: no glows, blurs, or shadows. Every listener is
+ * bound with the page AbortSignal, and timers / animation frames are cleared on abort.
+ */
+
+const SPARK_COUNT = 6;
+const SPARK_DURATION_MS = 250;
+const SPARK_REACH_PX = 18;
+
+/**
+ * Click Spark (Ink Flecks): six crisp 6px vector ink ticks (#7C63D8 / #181816)
+ * radiate outward from the click point over 250ms ease-out, then remove themselves.
+ * Keyboard activation (detail === 0) radiates from the centre of the control.
+ */
+export function attachInkSparks(target: HTMLElement, signal: AbortSignal): void {
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  const layers = new Set<HTMLElement>();
+
+  target.addEventListener(
+    "click",
+    (event: MouseEvent) => {
+      if (signal.aborted || prefersReducedMotion()) return;
+      const rect = target.getBoundingClientRect();
+      const fromKeyboard = event.detail === 0;
+      const x = fromKeyboard ? rect.left + rect.width / 2 : event.clientX;
+      const y = fromKeyboard ? rect.top + rect.height / 2 : event.clientY;
+
+      const layer = make("span", "qvl-ink-spark");
+      layer.setAttribute("aria-hidden", "true");
+      layer.style.left = `${x.toFixed(1)}px`;
+      layer.style.top = `${y.toFixed(1)}px`;
+
+      for (let i = 0; i < SPARK_COUNT; i++) {
+        const tick = make(
+          "span",
+          i % 2 === 0 ? "qvl-ink-spark__tick is-purple" : "qvl-ink-spark__tick is-ink",
+        );
+        const angle = (i / SPARK_COUNT) * Math.PI * 2 - Math.PI / 2;
+        tick.style.setProperty("--tx", `${(Math.cos(angle) * SPARK_REACH_PX).toFixed(2)}px`);
+        tick.style.setProperty("--ty", `${(Math.sin(angle) * SPARK_REACH_PX).toFixed(2)}px`);
+        tick.style.setProperty("--rot", `${((angle * 180) / Math.PI).toFixed(1)}deg`);
+        layer.append(tick);
+      }
+
+      // Fixed layer on <body>: never clipped by the sphere card's overflow: hidden.
+      document.body.append(layer);
+      layers.add(layer);
+      const timer = setTimeout(() => {
+        timers.delete(timer);
+        layers.delete(layer);
+        layer.remove();
+      }, SPARK_DURATION_MS + 60);
+      timers.add(timer);
+    },
+    { signal },
+  );
+
+  signal.addEventListener("abort", () => {
+    timers.forEach((timer) => clearTimeout(timer));
+    timers.clear();
+    layers.forEach((layer) => layer.remove());
+    layers.clear();
+  });
+}
+
+/**
+ * Magnet: subtle pull toward the pointer (at most `maxOffset` px) on fine
+ * pointers, with a smooth reset on pointerleave / blur. Skipped for reduced motion.
+ */
+export function attachMagnet(target: HTMLElement, signal: AbortSignal, maxOffset = 4): void {
+  target.classList.add("qvl-magnet");
+
+  const reset = (): void => {
+    target.classList.remove("is-pulled");
+    target.style.removeProperty("--mx");
+    target.style.removeProperty("--my");
+  };
+
+  target.addEventListener(
+    "pointermove",
+    (event: PointerEvent) => {
+      if (event.pointerType === "touch" || prefersReducedMotion()) return;
+      const rect = target.getBoundingClientRect();
+      // Undo the current pull so the centre is measured in the resting position.
+      const shiftX = parseFloat(target.style.getPropertyValue("--mx")) || 0;
+      const shiftY = parseFloat(target.style.getPropertyValue("--my")) || 0;
+      const cx = rect.left + rect.width / 2 - shiftX;
+      const cy = rect.top + rect.height / 2 - shiftY;
+      const nx = Math.max(-1, Math.min(1, (event.clientX - cx) / (rect.width / 2 || 1)));
+      const ny = Math.max(-1, Math.min(1, (event.clientY - cy) / (rect.height / 2 || 1)));
+      target.style.setProperty("--mx", `${(nx * maxOffset).toFixed(2)}px`);
+      target.style.setProperty("--my", `${(ny * maxOffset).toFixed(2)}px`);
+      target.classList.add("is-pulled");
+    },
+    { signal },
+  );
+  target.addEventListener("pointerleave", reset, { signal });
+  target.addEventListener("pointercancel", reset, { signal });
+  target.addEventListener("blur", reset, { signal });
+  signal.addEventListener("abort", reset);
+}
+
+/**
+ * Drafting-Lamp Vellum Spotlight: a faint pale-purple or scientific-teal wash
+ * follows the cursor across a flat paper panel, with a crisp ink border highlight.
+ */
+export function attachVellumSpotlight(
+  target: HTMLElement,
+  signal: AbortSignal,
+  tone: "purple" | "teal" = "purple",
+): void {
+  target.classList.add("qvl-spot", tone === "teal" ? "qvl-spot--teal" : "qvl-spot--purple");
+
+  const clear = (): void => {
+    target.classList.remove("is-spotlit");
+  };
+
+  target.addEventListener(
+    "pointermove",
+    (event: PointerEvent) => {
+      if (event.pointerType === "touch") return;
+      const rect = target.getBoundingClientRect();
+      target.style.setProperty("--spot-x", `${(event.clientX - rect.left).toFixed(1)}px`);
+      target.style.setProperty("--spot-y", `${(event.clientY - rect.top).toFixed(1)}px`);
+      target.classList.add("is-spotlit");
+    },
+    { signal },
+  );
+  target.addEventListener("pointerleave", clear, { signal });
+  target.addEventListener("pointercancel", clear, { signal });
+  signal.addEventListener("abort", clear);
+}
+
+/**
  * Interactive Hero Bloch Sphere:
  * - Drag anywhere on the sphere to steer theta & phi in real time.
  * - Click quantum gate buttons (|0>, H, X, Y, T) for exact Bloch rotations.
@@ -366,12 +500,137 @@ export function createHeroSphere(signal: AbortSignal): HTMLElement {
     eqShadow.setAttribute("cx", eqX.toFixed(1));
     eqShadow.setAttribute("cy", eqY.toFixed(1));
 
+    paintTelemetry();
+  };
+
+  // ---- Telemetry readouts: live values, plus gate-triggered scramble → count-up.
+  interface TelemetryNums {
+    theta: number;
+    phi: number;
+    p0: number;
+    p1: number;
+  }
+
+  const SCRAMBLE_MS = 260;
+  const COUNT_MS = 420;
+  const CIPHER: readonly string[] = ["0", "1", "θ", "φ", "±"];
+  const readoutVals = [thetaCell.val, phiCell.val, p0Cell.val, p1Cell.val];
+
+  type TelemetryMode = "live" | "scramble" | "count";
+  let telemetryMode: TelemetryMode = "live";
+  let telemetryRaf = 0;
+  let scrambleStart = 0;
+  let countStart = 0;
+  let countFrom: TelemetryNums = { theta: 0, phi: 0, p0: 0, p1: 0 };
+  let shownNums: TelemetryNums = { theta: 0, phi: 0, p0: 0, p1: 0 };
+
+  const liveNums = (): TelemetryNums => {
     const p0 = Math.cos(theta / 2) ** 2;
-    const p1 = 1 - p0;
-    thetaCell.val.textContent = `${((theta * 180) / Math.PI).toFixed(0)}°`;
-    phiCell.val.textContent = `${((wrapPhi(phi) * 180) / Math.PI).toFixed(0)}°`;
-    p0Cell.val.textContent = `${(p0 * 100).toFixed(0)}%`;
-    p1Cell.val.textContent = `${(p1 * 100).toFixed(0)}%`;
+    return {
+      theta: (theta * 180) / Math.PI,
+      phi: (wrapPhi(phi) * 180) / Math.PI,
+      p0: p0 * 100,
+      p1: (1 - p0) * 100,
+    };
+  };
+
+  const writeNums = (n: TelemetryNums): void => {
+    thetaCell.val.textContent = `${n.theta.toFixed(0)}°`;
+    phiCell.val.textContent = `${n.phi.toFixed(0)}°`;
+    p0Cell.val.textContent = `${n.p0.toFixed(0)}%`;
+    p1Cell.val.textContent = `${n.p1.toFixed(0)}%`;
+    shownNums = n;
+  };
+
+  const setScrambling = (on: boolean): void => {
+    readoutVals.forEach((el) => el.classList.toggle("is-scrambling", on));
+  };
+
+  const stopTelemetryFx = (): void => {
+    if (telemetryRaf) cancelAnimationFrame(telemetryRaf);
+    telemetryRaf = 0;
+    telemetryMode = "live";
+    setScrambling(false);
+  };
+
+  // Mechanical cipher: characters cycle every ~45ms and lock left-to-right
+  // onto the live digits during the second half of the 260ms window.
+  const paintScramble = (elapsed: number): void => {
+    const live = liveNums();
+    const tick = Math.floor(elapsed / 45);
+    const progress = elapsed / SCRAMBLE_MS;
+    const cell = (value: number, suffix: string, salt: number): string => {
+      const digits = Math.round(value).toFixed(0);
+      let out = "";
+      for (let i = 0; i < digits.length; i++) {
+        const lockAt = 0.5 + ((i + 1) / (digits.length + 1)) * 0.45;
+        out += progress >= lockAt ? digits[i] : CIPHER[(tick + salt + i * 2) % CIPHER.length];
+      }
+      return out + suffix;
+    };
+    thetaCell.val.textContent = cell(live.theta, "°", 0);
+    phiCell.val.textContent = cell(live.phi, "°", 1);
+    p0Cell.val.textContent = cell(live.p0, "%", 3);
+    p1Cell.val.textContent = cell(live.p1, "%", 4);
+  };
+
+  const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+  const lerpPhi = (a: number, b: number, t: number): number => {
+    const d = ((b - a + 540) % 360) - 180;
+    return (((a + d * t) % 360) + 360) % 360;
+  };
+  const easeOutCubic = (t: number): number => 1 - (1 - t) ** 3;
+
+  const telemetryLoop = (now: number): void => {
+    telemetryRaf = 0;
+    if (telemetryMode === "scramble") {
+      const elapsed = now - scrambleStart;
+      if (elapsed < SCRAMBLE_MS) {
+        paintScramble(elapsed);
+        telemetryRaf = requestAnimationFrame(telemetryLoop);
+        return;
+      }
+      telemetryMode = "count";
+      countStart = now;
+      setScrambling(false);
+    }
+    if (telemetryMode === "count") {
+      const t = Math.min(1, (now - countStart) / COUNT_MS);
+      const e = easeOutCubic(t);
+      const live = liveNums();
+      writeNums({
+        theta: lerp(countFrom.theta, live.theta, e),
+        phi: lerpPhi(countFrom.phi, live.phi, e),
+        p0: lerp(countFrom.p0, live.p0, e),
+        p1: lerp(countFrom.p1, live.p1, e),
+      });
+      if (t < 1) {
+        telemetryRaf = requestAnimationFrame(telemetryLoop);
+        return;
+      }
+      telemetryMode = "live";
+      writeNums(live);
+    }
+  };
+
+  function paintTelemetry(): void {
+    if (telemetryMode === "live") writeNums(liveNums());
+  }
+
+  /** Gate click: brief cipher scramble, then a smooth count into the live animated values. */
+  const beginGateTelemetry = (): void => {
+    if (prefersReducedMotion()) {
+      stopTelemetryFx();
+      writeNums(liveNums());
+      return;
+    }
+    // Count from whatever is on screen (or the pre-gate value if re-clicked mid-scramble).
+    if (telemetryMode !== "scramble") countFrom = { ...shownNums };
+    if (telemetryRaf) cancelAnimationFrame(telemetryRaf);
+    telemetryMode = "scramble";
+    scrambleStart = performance.now();
+    setScrambling(true);
+    telemetryRaf = requestAnimationFrame(telemetryLoop);
   };
 
   const animate = (): void => {
@@ -449,7 +708,16 @@ export function createHeroSphere(signal: AbortSignal): HTMLElement {
     const btn = make("button", "qvl-gate-btn", g);
     btn.type = "button";
     btn.setAttribute("aria-label", `Apply ${g} gate to preview qubit`);
-    btn.addEventListener("click", () => applyGate(g), { signal });
+    btn.addEventListener(
+      "click",
+      () => {
+        beginGateTelemetry();
+        applyGate(g);
+      },
+      { signal },
+    );
+    attachInkSparks(btn, signal);
+    attachMagnet(btn, signal, 3);
     gateGroup.append(btn);
   }
   controls.append(gateGroup);
@@ -479,6 +747,8 @@ export function createHeroSphere(signal: AbortSignal): HTMLElement {
       targetTheta = clampTheta(targetTheta + dy * 0.012);
       theta = targetTheta;
       phi = targetPhi;
+      // Pointer-drag telemetry stays instant: no scramble or count-up lag.
+      if (telemetryMode !== "live") stopTelemetryFx();
       renderState();
     },
     { signal },
@@ -492,6 +762,8 @@ export function createHeroSphere(signal: AbortSignal): HTMLElement {
 
   signal.addEventListener("abort", () => {
     cancelAnimationFrame(rafId);
+    if (telemetryRaf) cancelAnimationFrame(telemetryRaf);
+    telemetryRaf = 0;
   });
 
   renderState();
@@ -668,6 +940,8 @@ export function createAccordionGallery(
       },
       { signal },
     );
+
+    attachVellumSpotlight(panel, signal, "purple");
 
     panels.push(panel);
     wrap.append(panel);

@@ -1188,13 +1188,122 @@ body[data-page="home"] #app {
   color: var(--qvl-ink-muted);
 }
 
+/* ---------- Day 2 ink-on-paper micro-interactions ---------- */
+
+/* Click Spark: six 6px ink ticks radiating from the click point (250ms ease-out). */
+.qvl-ink-spark {
+  position: fixed;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 90;
+}
+
+.qvl-ink-spark__tick {
+  position: absolute;
+  left: -3px;
+  top: -0.75px;
+  width: 6px;
+  height: 1.5px;
+  animation: qvl-ink-fleck 250ms ease-out forwards;
+}
+
+.qvl-ink-spark__tick.is-purple {
+  background: #7c63d8;
+}
+
+.qvl-ink-spark__tick.is-ink {
+  background: #181816;
+}
+
+@keyframes qvl-ink-fleck {
+  from {
+    opacity: 1;
+    transform: rotate(var(--rot, 0deg))
+      translate(calc(var(--tx, 0px) * 0.3), calc(var(--ty, 0px) * 0.3));
+  }
+  to {
+    opacity: 0;
+    transform: rotate(var(--rot, 0deg)) translate(var(--tx, 0px), var(--ty, 0px));
+  }
+}
+
+/* Magnet: gentle pull via the independent translate property (max 3–4px). */
+.qvl-magnet {
+  translate: var(--mx, 0px) var(--my, 0px);
+  transition: translate 220ms var(--qvl-ease);
+}
+
+.qvl-magnet.is-pulled {
+  transition-duration: 90ms;
+}
+
+/* Scramble tint on telemetry while the cipher is locking. */
+.qvl-readout-cell__val {
+  display: inline-block;
+  min-width: 3.4ch;
+}
+
+.qvl-readout-cell__val.is-scrambling {
+  color: var(--qvl-purple);
+}
+
+/* Drafting-lamp vellum spotlight on fundamentals panels and architecture cells. */
+.qvl-spot {
+  position: relative;
+  isolation: isolate;
+}
+
+.qvl-spot--purple {
+  --spot-wash: rgba(124, 99, 216, 0.08);
+}
+
+.qvl-spot--teal {
+  --spot-wash: rgba(58, 130, 125, 0.08);
+}
+
+.qvl-spot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 0;
+  background: radial-gradient(
+    240px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    var(--spot-wash),
+    transparent 68%
+  );
+  transition: opacity 180ms var(--qvl-ease);
+}
+
+.qvl-spot.is-spotlit::after {
+  opacity: 1;
+}
+
+.qvl-spot.is-spotlit {
+  border-color: rgba(24, 24, 22, 0.3);
+}
+
+.qvl-spec-cell {
+  position: relative;
+}
+
+.qvl-spec-cell > * {
+  position: relative;
+  z-index: 1;
+}
+
 /* ---------- Reduced Motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   .qvl-domino__char,
   .qvl-acc-panel,
   .qvl-carousel__slide,
   .qvl-reveal__line,
-  .qvl-btn {
+  .qvl-btn,
+  .qvl-magnet,
+  .qvl-spot::after,
+  .qvl-ink-spark__tick {
     transition: none !important;
     animation: none !important;
   }
@@ -1202,5 +1311,13 @@ body[data-page="home"] #app {
   .qvl-domino__char {
     transform: none !important;
     opacity: 1 !important;
+  }
+
+  .qvl-magnet {
+    translate: none !important;
+  }
+
+  .qvl-ink-spark {
+    display: none !important;
   }
 }

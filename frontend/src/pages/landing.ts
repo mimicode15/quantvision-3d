@@ -1,5 +1,7 @@
 import "../styles/landing.css";
 import {
+  attachMagnet,
+  attachVellumSpotlight,
   createAccordionGallery,
   createBrandMark,
   createDepthCarousel,
@@ -214,6 +216,7 @@ export function mountLanding(root: HTMLElement): () => void {
   const learnBtn = make("button", "qvl-btn qvl-btn--lg", "How it works");
   learnBtn.type = "button";
   learnBtn.addEventListener("click", () => scrollToSection("how-it-works"), { signal });
+  attachMagnet(playCta, signal, 4);
   heroActions.append(playCta, learnBtn);
 
   const heroMeta = make("div", "qvl-hero__meta");
@@ -334,6 +337,7 @@ export function mountLanding(root: HTMLElement): () => void {
       make("h3", "qvl-spec-cell__title", s.title),
       make("p", "qvl-spec-cell__text", s.text),
     );
+    attachVellumSpotlight(cell, signal, "teal");
     specGrid.append(cell);
   }
 
