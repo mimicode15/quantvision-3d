@@ -7,9 +7,11 @@ export interface CameraPanelHandlers {
   onToggle: () => void;
 }
 
-const TEAL = "#a8dadc";
-const VIOLET = "#7c3aed";
-const WHITE = "#ffffff";
+// Editorial Lab Notebook ink colours (Day 2), matching the tokens in index.css.
+const TEAL = "#3a827d"; // scientific teal: skeleton connector lines
+const INK = "#181816"; // charcoal ink: joint node outlines
+const CREAM = "#f7f4ec"; // archival cream: joint node fill
+const PURPLE = "#7c63d8"; // pale purple: thumb–index pinch vector
 
 const STATUS_TEXT = {
   idle: "Camera off. Sliders work without it.",
@@ -173,7 +175,7 @@ export class CameraPanel {
     if (!frame.hand) return;
 
     const pts = frame.hand.landmarks;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.75;
     ctx.lineCap = "round";
     ctx.strokeStyle = TEAL;
     ctx.beginPath();
@@ -187,14 +189,27 @@ export class CameraPanel {
     ctx.stroke();
 
     const tips: number[] = [HAND.THUMB_TIP, HAND.INDEX_TIP];
+
+    // Pinch vector: the thumb-tip to index-tip segment, drawn in pale purple.
+    const thumb = pts[HAND.THUMB_TIP];
+    const index = pts[HAND.INDEX_TIP];
+    if (thumb && index) {
+      ctx.beginPath();
+      ctx.moveTo(thumb.x * width, thumb.y * height);
+      ctx.lineTo(index.x * width, index.y * height);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = PURPLE;
+      ctx.stroke();
+    }
+
     pts.forEach((p, i) => {
       const isTip = tips.includes(i);
       ctx.beginPath();
       ctx.arc(p.x * width, p.y * height, isTip ? 4.5 : 2.5, 0, Math.PI * 2);
-      ctx.fillStyle = VIOLET;
+      ctx.fillStyle = CREAM;
       ctx.fill();
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = WHITE;
+      ctx.lineWidth = isTip ? 1.5 : 1.25;
+      ctx.strokeStyle = isTip ? PURPLE : INK;
       ctx.stroke();
     });
   }
