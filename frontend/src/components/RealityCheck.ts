@@ -89,6 +89,19 @@ export class RealityCheck {
     return this.noise;
   }
 
+  /** Programmatically update noise parameters (used by curated presets and URL deep links). */
+  setNoise(next: Partial<Noise>, notify = true): void {
+    this.stop();
+    this.set(
+      {
+        t: next.t ?? this.noise.t,
+        t1: next.t1 ?? this.noise.t1,
+        t2: next.t2 ?? this.noise.t2,
+      },
+      notify,
+    );
+  }
+
   /** Back to t = 0 without touching T1 and T2 (used after a measurement). */
   rewind(): void {
     this.stop();

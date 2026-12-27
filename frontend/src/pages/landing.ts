@@ -12,6 +12,7 @@ import {
   type CarouselSlide,
   type RevealPrinciple,
 } from "../components/LandingInteractive";
+import { enrichWithQuantumTerms, quantumTerm } from "../components/QuantumTerm";
 import { GITHUB_URL } from "../content/links";
 import { make } from "../dom";
 
@@ -181,10 +182,16 @@ export function mountLanding(root: HTMLElement): () => void {
     btn.addEventListener("click", () => scrollToSection(targetId), { signal });
     return btn;
   };
+  const resourcesNav = link("Resources", "#/resources", "qvl-nav__link");
   const ghNav = link("GitHub", GITHUB_URL, "qvl-nav__link");
   ghNav.target = "_blank";
   ghNav.rel = "noopener noreferrer";
-  navLinks.append(mkNavBtn("Qubit", "qubit"), mkNavBtn("How it works", "how-it-works"), ghNav);
+  navLinks.append(
+    mkNavBtn("Qubit", "qubit"),
+    mkNavBtn("How it works", "how-it-works"),
+    resourcesNav,
+    ghNav,
+  );
 
   const navActions = make("div", "qvl-nav__actions");
   navActions.append(link("Launch playground", "#/play", "qvl-btn qvl-btn--primary qvl-btn--sm"));
@@ -205,10 +212,15 @@ export function mountLanding(root: HTMLElement): () => void {
   );
 
   const heading = createDominoHeading("QUANTVISION", signal);
-  const lead = make(
-    "p",
-    "qvl-hero__lead",
-    "Steer a single qubit with your hand or mouse, apply unitary gates, and see what real T1/T2 hardware decoherence does to it.",
+  const lead = make("p", "qvl-hero__lead");
+  lead.append(
+    "Steer a single ",
+    quantumTerm("qubit", "qubit"),
+    " with your hand or mouse, apply ",
+    quantumTerm("unitary-gates", "unitary gates"),
+    ", and see what real ",
+    quantumTerm("decoherence", "T1/T2 hardware decoherence"),
+    " does to it.",
   );
 
   const heroActions = make("div", "qvl-hero__actions");
@@ -220,14 +232,17 @@ export function mountLanding(root: HTMLElement): () => void {
   heroActions.append(playCta, learnBtn);
 
   const heroMeta = make("div", "qvl-hero__meta");
-  const addMetric = (label: string, value: string): void => {
+  const addMetric = (label: string, value: string | HTMLElement): void => {
     const cell = make("div");
-    cell.append(make("span", "qvl-metric__label", label), make("span", "qvl-metric__value", value));
+    const valWrap = make("span", "qvl-metric__value");
+    if (typeof value === "string") valWrap.textContent = value;
+    else valWrap.append(value);
+    cell.append(make("span", "qvl-metric__label", label), valWrap);
     heroMeta.append(cell);
   };
   addMetric("Engine", "TS + FastAPI");
-  addMetric("Tracking", "Local MediaPipe");
-  addMetric("Verification", "Qiskit Parity");
+  addMetric("Tracking", quantumTerm("mediapipe", "Local MediaPipe"));
+  addMetric("Verification", quantumTerm("qiskit-parity", "Qiskit Parity"));
 
   heroCopy.append(eyebrow, heading, lead, heroActions, heroMeta);
 
@@ -262,9 +277,10 @@ export function mountLanding(root: HTMLElement): () => void {
   const qubitFigBar = make("div", "qvl-fig-bar");
   qubitFigBar.append(
     make("span", undefined, "FIG. 02 — STATE GEOMETRY"),
-    make("span", undefined, "04 PANELS / INTERACTIVE"),
+    make("span", undefined, "04 PANELS"),
   );
   qubitContainer.append(qubitHead, qubitFigBar, createAccordionGallery(QUBIT_ITEMS, signal));
+  enrichWithQuantumTerms(qubitContainer, { maxPerTerm: 1 });
   qubitSection.append(qubitContainer);
 
   // ---- Section 02: Depth Carousel ("How It Works")
