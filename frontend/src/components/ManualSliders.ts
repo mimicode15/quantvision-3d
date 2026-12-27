@@ -7,6 +7,7 @@ export interface TrayHandlers {
   onGate(name: GateName): void;
   onReset(): void;
   onMeasure(): void;
+  onGateHover?(name: GateName | "reset" | null): void;
 }
 
 const GATE_NAMES = Object.keys(GATES) as GateName[];
@@ -84,7 +85,14 @@ export class ManualSliders {
       button.dataset.gate = name;
       button.title = GATE_HINTS[name];
       button.setAttribute("aria-label", GATE_HINTS[name]);
-      button.addEventListener("click", () => handlers.onGate(name));
+      button.addEventListener("click", () => {
+        handlers.onGateHover?.(null);
+        handlers.onGate(name);
+      });
+      button.addEventListener("pointerenter", () => handlers.onGateHover?.(name));
+      button.addEventListener("pointerleave", () => handlers.onGateHover?.(null));
+      button.addEventListener("focus", () => handlers.onGateHover?.(name));
+      button.addEventListener("blur", () => handlers.onGateHover?.(null));
       gates.append(button);
     }
 
@@ -92,7 +100,14 @@ export class ManualSliders {
     const reset = make("button", "qv-btn", "Reset |0⟩");
     reset.type = "button";
     reset.dataset.action = "reset";
-    reset.addEventListener("click", () => handlers.onReset());
+    reset.addEventListener("click", () => {
+      handlers.onGateHover?.(null);
+      handlers.onReset();
+    });
+    reset.addEventListener("pointerenter", () => handlers.onGateHover?.("reset"));
+    reset.addEventListener("pointerleave", () => handlers.onGateHover?.(null));
+    reset.addEventListener("focus", () => handlers.onGateHover?.("reset"));
+    reset.addEventListener("blur", () => handlers.onGateHover?.(null));
     const measure = make("button", "qv-btn qv-btn--primary", "Measure");
     measure.type = "button";
     measure.dataset.action = "measure";

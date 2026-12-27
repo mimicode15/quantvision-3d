@@ -1321,3 +1321,78 @@ body[data-page="home"] #app {
     display: none !important;
   }
 }
+
+/* ---------- Live Qubit Preview Spark-Bars, Ghost Arc & Harmonic Contour ---------- */
+.qvl-readout-cell__bar {
+  display: block;
+  width: 100%;
+  height: 2.5px;
+  margin-top: 5px;
+  background: rgba(24, 24, 22, 0.09);
+  border-radius: 1px;
+  overflow: hidden;
+}
+
+.qvl-readout-cell__fill {
+  display: block;
+  height: 100%;
+  width: 0%;
+  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.qvl-readout-cell__fill--purple {
+  background: #7c63d8;
+}
+
+.qvl-readout-cell__fill--teal {
+  background: #3a827d;
+}
+
+@keyframes qvl-ghost-dash {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+.qvl-ghost-arc {
+  animation: qvl-ghost-dash 0.9s linear infinite;
+  transition: opacity 150ms ease;
+}
+
+@keyframes qvl-tip-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+.qvl-tip-halo {
+  animation: qvl-tip-breathe 2.6s ease-in-out infinite;
+}
+
+@keyframes qvl-contour-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.qvl-sphere-contour {
+  transform-origin: 180px 165px;
+  animation: qvl-contour-spin 42s linear infinite;
+}
+
+.qvl-gate-btn:active,
+.qvl-btn:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qvl-ghost-arc,
+  .qvl-tip-halo,
+  .qvl-sphere-contour {
+    animation: none;
+  }
+}

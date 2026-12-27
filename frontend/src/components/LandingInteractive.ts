@@ -1,4 +1,5 @@
 import { make } from "../dom";
+import { registerSphereDemoHandler } from "./QuantumTerm";
 
 export interface AccordionItem {
   readonly num: string;
@@ -286,7 +287,7 @@ export function createHeroSphere(signal: AbortSignal): HTMLElement {
   );
 
   const modeSwitch = make("div", "qvl-sphere-card__mode");
-  const interactiveBtn = make("button", "qvl-mode-btn is-active", "Interactive");
+  const interactiveBtn = make("button", "qvl-mode-btn is-active", "Live Sphere");
   interactiveBtn.type = "button";
   const artBtn = make("button", "qvl-mode-btn", "Artwork");
   artBtn.type = "button";
@@ -295,7 +296,7 @@ export function createHeroSphere(signal: AbortSignal): HTMLElement {
 
   const stage = make("div", "qvl-sphere-stage");
   stage.setAttribute("role", "img");
-  stage.setAttribute("aria-label", "Interactive 3D Bloch sphere preview. Drag to steer the state.");
+  stage.setAttribute("aria-label", "3D Bloch sphere preview. Drag to steer the state.");
 
   const svgNS = "http://www.w3.org/2000/svg";
   const svgEl = <K extends keyof SVGElementTagNameMap>(
@@ -383,6 +384,41 @@ export function createHeroSphere(signal: AbortSignal): HTMLElement {
   addLabel(cx + radius + 22, cy + 4, "+Y", "#3A827D");
   addLabel(cx - radius - 22, cy + 4, "−Y", "#3A827D");
 
+  // Subtle harmonic contour ripple ring around the active sphere
+  const contourRing = svgEl("circle", {
+    cx: String(cx),
+    cy: String(cy),
+    r: String(radius + 10),
+    fill: "none",
+    stroke: "rgba(124,99,216,0.12)",
+    "stroke-width": "1",
+    "stroke-dasharray": "4 6",
+    class: "qvl-sphere-contour",
+  });
+
+  // Ghost-trajectory gate preview primitives
+  const ghostArc = svgEl("path", {
+    fill: "none",
+    stroke: "rgba(124,99,216,0.72)",
+    "stroke-width": "1.65",
+    "stroke-dasharray": "4 4",
+    "stroke-linecap": "round",
+    class: "qvl-ghost-arc",
+    opacity: "0",
+  });
+  const ghostPulse = svgEl("circle", {
+    r: "9",
+    fill: "rgba(124,99,216,0.16)",
+    opacity: "0",
+  });
+  const ghostLanding = svgEl("circle", {
+    r: "4",
+    fill: "rgba(124,99,216,0.75)",
+    stroke: "#F7F4EC",
+    "stroke-width": "1.2",
+    opacity: "0",
+  });
+
   // Dynamic state vector primitives in pale purple (#7C63D8)
   const dropLine = svgEl("line", {
     stroke: "rgba(124,99,216,0.5)",
@@ -400,6 +436,11 @@ export function createHeroSphere(signal: AbortSignal): HTMLElement {
     "stroke-width": "3.2",
     "stroke-linecap": "round",
   });
+  const vecTipHalo = svgEl("circle", {
+    r: "10.5",
+    fill: "rgba(124,99,216,0.18)",
+    class: "qvl-tip-halo",
+  });
   const vecTip = svgEl("circle", {
     r: "5.5",
     fill: "#7C63D8",
@@ -411,7 +452,18 @@ export function createHeroSphere(signal: AbortSignal): HTMLElement {
     fill: "#181816",
   });
 
-  svg.append(dropLine, eqShadow, vecLine, vecTip, originDot);
+  svg.append(
+    contourRing,
+    ghostArc,
+    ghostPulse,
+    ghostLanding,
+    dropLine,
+    eqShadow,
+    vecLine,
+    vecTipHalo,
+    vecTip,
+    originDot,
+  );
 
   const hint = make("span", "qvl-sphere-stage__hint", "Drag sphere or apply a gate");
   stage.append(svg, hint);
@@ -446,18 +498,24 @@ export function createHeroSphere(signal: AbortSignal): HTMLElement {
     { signal },
   );
 
-  // Live numeric telemetry
+  // Live numeric telemetry with inline hairline micro spark-bars
   const readout = make("div", "qvl-sphere-readout");
-  const makeCell = (label: string): { el: HTMLElement; val: HTMLElement } => {
+  const makeCell = (
+    label: string,
+    tone: "purple" | "teal" = "purple",
+  ): { el: HTMLElement; val: HTMLElement; fill: HTMLElement } => {
     const el = make("div", "qvl-readout-cell");
     const val = make("span", "qvl-readout-cell__val", "—");
-    el.append(make("span", "qvl-readout-cell__label", label), val);
-    return { el, val };
+    const bar = make("span", "qvl-readout-cell__bar");
+    const fill = make("span", `qvl-readout-cell__fill qvl-readout-cell__fill--${tone}`);
+    bar.append(fill);
+    el.append(make("span", "qvl-readout-cell__label", label), val, bar);
+    return { el, val, fill };
   };
-  const thetaCell = makeCell("θ (polar)");
-  const phiCell = makeCell("φ (phase)");
-  const p0Cell = makeCell("P(|0⟩)");
-  const p1Cell = makeCell("P(|1⟩)");
+  const thetaCell = makeCell("θ (polar)", "teal");
+  const phiCell = makeCell("φ (phase)", "teal");
+  const p0Cell = makeCell("P(|0⟩)", "purple");
+  const p1Cell = makeCell("P(|1⟩)", "purple");
   readout.append(thetaCell.el, phiCell.el, p0Cell.el, p1Cell.el);
 
   // State angles & smooth interpolation
@@ -465,10 +523,18 @@ export function createHeroSphere(signal: AbortSignal): HTMLElement {
   let phi = 0.65;
   let targetTheta = theta;
   let targetPhi = phi;
+  let vectorScale = 1;
+  let targetScale = 1;
   let dragging = false;
   let lastX = 0;
   let lastY = 0;
   let rafId = 0;
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  let idleRaf = 0;
+  let idleActive = false;
+  let idleBaseTheta = theta;
+  let idleBasePhi = phi;
+  let idleStart = 0;
 
   const clampTheta = (v: number): number => Math.max(0.001, Math.min(Math.PI - 0.001, v));
   const wrapPhi = (v: number): number => {
@@ -476,22 +542,35 @@ export function createHeroSphere(signal: AbortSignal): HTMLElement {
     return ((v % twoPi) + twoPi) % twoPi;
   };
 
-  const renderState = (): void => {
-    // Bloch coordinates (x toward viewer-left, y right, z up)
-    const bx = Math.sin(theta) * Math.cos(phi);
-    const by = Math.sin(theta) * Math.sin(phi);
-    const bz = Math.cos(theta);
+  const projectBloch = (
+    th: number,
+    ph: number,
+    scale = 1,
+  ): { x: number; y: number; eqX: number; eqY: number } => {
+    const bx = Math.sin(th) * Math.cos(ph) * scale;
+    const by = Math.sin(th) * Math.sin(ph) * scale;
+    const bz = Math.cos(th) * scale;
+    return {
+      x: cx + (by * 0.96 - bx * 0.28) * radius,
+      y: cy - (bz * 0.98 - bx * 0.24) * radius,
+      eqX: cx + (by * 0.96 - bx * 0.28) * radius,
+      eqY: cy + bx * 0.28 * radius,
+    };
+  };
 
-    // Subtle isometric 2D projection matching Bloch convention
-    const px = cx + (by * 0.96 - bx * 0.28) * radius;
-    const py = cy - (bz * 0.98 - bx * 0.24) * radius;
-    const eqX = cx + (by * 0.96 - bx * 0.28) * radius;
-    const eqY = cy + bx * 0.28 * radius;
+  const renderState = (): void => {
+    const p = projectBloch(theta, phi, vectorScale);
+    const px = p.x;
+    const py = p.y;
+    const eqX = p.eqX;
+    const eqY = p.eqY;
 
     vecLine.setAttribute("x2", px.toFixed(1));
     vecLine.setAttribute("y2", py.toFixed(1));
     vecTip.setAttribute("cx", px.toFixed(1));
     vecTip.setAttribute("cy", py.toFixed(1));
+    vecTipHalo.setAttribute("cx", px.toFixed(1));
+    vecTipHalo.setAttribute("cy", py.toFixed(1));
 
     dropLine.setAttribute("x1", px.toFixed(1));
     dropLine.setAttribute("y1", py.toFixed(1));
@@ -539,6 +618,10 @@ export function createHeroSphere(signal: AbortSignal): HTMLElement {
     phiCell.val.textContent = `${n.phi.toFixed(0)}°`;
     p0Cell.val.textContent = `${n.p0.toFixed(0)}%`;
     p1Cell.val.textContent = `${n.p1.toFixed(0)}%`;
+    thetaCell.fill.style.width = `${Math.max(0, Math.min(100, (n.theta / 180) * 100)).toFixed(1)}%`;
+    phiCell.fill.style.width = `${Math.max(0, Math.min(100, (n.phi / 360) * 100)).toFixed(1)}%`;
+    p0Cell.fill.style.width = `${Math.max(0, Math.min(100, n.p0)).toFixed(1)}%`;
+    p1Cell.fill.style.width = `${Math.max(0, Math.min(100, n.p1)).toFixed(1)}%`;
     shownNums = n;
   };
 
@@ -637,15 +720,18 @@ export function createHeroSphere(signal: AbortSignal): HTMLElement {
     const dTheta = targetTheta - theta;
     let dPhi = ((targetPhi - phi + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     if (Math.abs(dPhi) < 0.0005) dPhi = 0;
+    const dScale = targetScale - vectorScale;
 
-    if (Math.abs(dTheta) > 0.001 || Math.abs(dPhi) > 0.001) {
+    if (Math.abs(dTheta) > 0.001 || Math.abs(dPhi) > 0.001 || Math.abs(dScale) > 0.002) {
       theta += dTheta * 0.16;
       phi = wrapPhi(phi + dPhi * 0.16);
+      vectorScale += dScale * 0.16;
       renderState();
       rafId = requestAnimationFrame(animate);
     } else {
       theta = targetTheta;
       phi = wrapPhi(targetPhi);
+      vectorScale = targetScale;
       renderState();
       rafId = 0;
     }
@@ -661,42 +747,146 @@ export function createHeroSphere(signal: AbortSignal): HTMLElement {
     if (!rafId) rafId = requestAnimationFrame(animate);
   };
 
-  const setFromCartesian = (x: number, y: number, z: number): void => {
-    const norm = Math.hypot(x, y, z) || 1;
-    targetTheta = clampTheta(Math.acos(Math.max(-1, Math.min(1, z / norm))));
-    targetPhi = wrapPhi(Math.atan2(y, x));
-    scheduleAnim();
+  type HeroGate = "|0⟩" | "H" | "X" | "Y" | "T";
+
+  const computeGateTarget = (gate: HeroGate, curTh: number, curPh: number): [number, number] => {
+    const x = Math.sin(curTh) * Math.cos(curPh);
+    const y = Math.sin(curTh) * Math.sin(curPh);
+    const z = Math.cos(curTh);
+    const toAngles = (nx: number, ny: number, nz: number): [number, number] => {
+      const n = Math.hypot(nx, ny, nz) || 1;
+      return [
+        clampTheta(Math.acos(Math.max(-1, Math.min(1, nz / n)))),
+        wrapPhi(Math.atan2(ny, nx)),
+      ];
+    };
+    if (gate === "|0⟩") return [0.001, 0];
+    if (gate === "H") return toAngles(z, -y, x);
+    if (gate === "X") return toAngles(x, -y, -z);
+    if (gate === "Y") return toAngles(-x, y, -z);
+    return [curTh, wrapPhi(curPh + Math.PI / 4)];
   };
 
-  // Exact single-qubit Bloch gate actions
-  const applyGate = (gate: "|0⟩" | "H" | "X" | "Y" | "T"): void => {
-    const x = Math.sin(targetTheta) * Math.cos(targetPhi);
-    const y = Math.sin(targetTheta) * Math.sin(targetPhi);
-    const z = Math.cos(targetTheta);
+  const clearGhostPreview = (): void => {
+    ghostArc.setAttribute("opacity", "0");
+    ghostLanding.setAttribute("opacity", "0");
+    ghostPulse.setAttribute("opacity", "0");
+  };
 
-    if (gate === "|0⟩") {
-      targetTheta = 0.001;
-      targetPhi = 0;
-      scheduleAnim();
+  const showGhostPreview = (gate: HeroGate): void => {
+    const [tTh, tPh] = computeGateTarget(gate, targetTheta, targetPhi);
+    const u0x = Math.sin(theta) * Math.cos(phi);
+    const u0y = Math.sin(theta) * Math.sin(phi);
+    const u0z = Math.cos(theta);
+    const u1x = Math.sin(tTh) * Math.cos(tPh);
+    const u1y = Math.sin(tTh) * Math.sin(tPh);
+    const u1z = Math.cos(tTh);
+    const dot = Math.max(-1, Math.min(1, u0x * u1x + u0y * u1y + u0z * u1z));
+
+    const end = projectBloch(tTh, tPh, 1);
+    ghostLanding.setAttribute("cx", end.x.toFixed(1));
+    ghostLanding.setAttribute("cy", end.y.toFixed(1));
+    ghostPulse.setAttribute("cx", end.x.toFixed(1));
+    ghostPulse.setAttribute("cy", end.y.toFixed(1));
+    ghostLanding.setAttribute("opacity", "1");
+    ghostPulse.setAttribute("opacity", "1");
+
+    if (dot > 0.999) {
+      ghostArc.setAttribute("opacity", "0");
       return;
     }
-    if (gate === "H") {
-      // Hadamard swaps X <-> Z and negates Y
-      setFromCartesian(z, -y, x);
-      return;
+
+    const steps = 20;
+    const omega = Math.acos(dot);
+    const parts: string[] = [];
+    // Orthogonal great-circle vector if antipodal
+    let ox = -u0y;
+    let oy = u0x;
+    let oz = 0;
+    if (Math.hypot(ox, oy, oz) < 0.05) {
+      ox = 1;
+      oy = 0;
+      oz = 0;
     }
-    if (gate === "X") {
-      // Pauli-X: 180 deg around X
-      setFromCartesian(x, -y, -z);
-      return;
+    const on = Math.hypot(ox, oy, oz) || 1;
+    ox /= on;
+    oy /= on;
+    oz /= on;
+
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      let vx: number;
+      let vy: number;
+      let vz: number;
+      if (dot < -0.998) {
+        const a = t * Math.PI;
+        vx = u0x * Math.cos(a) + ox * Math.sin(a);
+        vy = u0y * Math.cos(a) + oy * Math.sin(a);
+        vz = u0z * Math.cos(a) + oz * Math.sin(a);
+      } else {
+        const s = Math.sin(omega) || 1;
+        const w0 = Math.sin((1 - t) * omega) / s;
+        const w1 = Math.sin(t * omega) / s;
+        vx = u0x * w0 + u1x * w1;
+        vy = u0y * w0 + u1y * w1;
+        vz = u0z * w0 + u1z * w1;
+        const vn = Math.hypot(vx, vy, vz) || 1;
+        vx /= vn;
+        vy /= vn;
+        vz /= vn;
+      }
+      const px = cx + (vy * 0.96 - vx * 0.28) * radius;
+      const py = cy - (vz * 0.98 - vx * 0.24) * radius;
+      parts.push(`${i === 0 ? "M" : "L"} ${px.toFixed(1)} ${py.toFixed(1)}`);
     }
-    if (gate === "Y") {
-      // Pauli-Y: 180 deg around Y
-      setFromCartesian(-x, y, -z);
-      return;
-    }
-    // T gate: +pi/4 phase around Z
-    targetPhi = wrapPhi(targetPhi + Math.PI / 4);
+    ghostArc.setAttribute("d", parts.join(" "));
+    ghostArc.setAttribute("opacity", "1");
+  };
+
+  // Idle breathing drift: activates after 3s untouched, stops immediately on interaction
+  const stopIdleDrift = (): void => {
+    clearTimeout(idleTimer);
+    idleTimer = undefined;
+    idleActive = false;
+    if (idleRaf) cancelAnimationFrame(idleRaf);
+    idleRaf = 0;
+  };
+
+  const idleLoop = (now: number): void => {
+    if (!idleActive || signal.aborted) return;
+    const t = (now - idleStart) / 1000;
+    theta = clampTheta(idleBaseTheta + Math.sin(t * 0.75) * 0.085);
+    phi = wrapPhi(idleBasePhi + Math.sin(t * 0.45) * 0.14);
+    targetTheta = theta;
+    targetPhi = phi;
+    renderState();
+    idleRaf = requestAnimationFrame(idleLoop);
+  };
+
+  const scheduleIdleDrift = (): void => {
+    stopIdleDrift();
+    if (prefersReducedMotion()) return;
+    idleTimer = setTimeout(() => {
+      if (signal.aborted || dragging) return;
+      idleActive = true;
+      idleBaseTheta = theta;
+      idleBasePhi = phi;
+      idleStart = performance.now();
+      idleRaf = requestAnimationFrame(idleLoop);
+    }, 3000);
+  };
+
+  card.addEventListener("pointerenter", stopIdleDrift, { signal });
+  card.addEventListener("pointerleave", scheduleIdleDrift, { signal });
+
+  // Exact single-qubit Bloch gate actions
+  const applyGate = (gate: HeroGate): void => {
+    stopIdleDrift();
+    clearGhostPreview();
+    targetScale = 1;
+    const [nextTh, nextPh] = computeGateTarget(gate, targetTheta, targetPhi);
+    targetTheta = nextTh;
+    targetPhi = nextPh;
     scheduleAnim();
   };
 
@@ -716,6 +906,24 @@ export function createHeroSphere(signal: AbortSignal): HTMLElement {
       },
       { signal },
     );
+    btn.addEventListener(
+      "pointerenter",
+      () => {
+        stopIdleDrift();
+        showGhostPreview(g);
+      },
+      { signal },
+    );
+    btn.addEventListener("pointerleave", clearGhostPreview, { signal });
+    btn.addEventListener(
+      "focus",
+      () => {
+        stopIdleDrift();
+        showGhostPreview(g);
+      },
+      { signal },
+    );
+    btn.addEventListener("blur", clearGhostPreview, { signal });
     attachInkSparks(btn, signal);
     attachMagnet(btn, signal, 3);
     gateGroup.append(btn);
@@ -727,6 +935,10 @@ export function createHeroSphere(signal: AbortSignal): HTMLElement {
     "pointerdown",
     (e: PointerEvent) => {
       if (stage.classList.contains("is-art-mode")) return;
+      stopIdleDrift();
+      clearGhostPreview();
+      targetScale = 1;
+      vectorScale = 1;
       dragging = true;
       lastX = e.clientX;
       lastY = e.clientY;
@@ -760,13 +972,31 @@ export function createHeroSphere(signal: AbortSignal): HTMLElement {
   stage.addEventListener("pointerup", endDrag, { signal });
   stage.addEventListener("pointercancel", endDrag, { signal });
 
+  // Connect universal QuantumTerm "See it on the sphere →" action to this preview
+  registerSphereDemoHandler((demo) => {
+    stopIdleDrift();
+    clearGhostPreview();
+    stage.classList.remove("is-art-mode");
+    interactiveBtn.classList.add("is-active");
+    artBtn.classList.remove("is-active");
+    targetTheta = clampTheta((demo.thetaDeg * Math.PI) / 180);
+    targetPhi = wrapPhi((demo.phiDeg * Math.PI) / 180);
+    targetScale = demo.tUs && demo.tUs > 0 ? Math.max(0.42, 1 - demo.tUs / 180) : 1;
+    beginGateTelemetry();
+    scheduleAnim();
+    card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+
   signal.addEventListener("abort", () => {
+    stopIdleDrift();
+    registerSphereDemoHandler(null);
     cancelAnimationFrame(rafId);
     if (telemetryRaf) cancelAnimationFrame(telemetryRaf);
     telemetryRaf = 0;
   });
 
   renderState();
+  scheduleIdleDrift();
   card.append(top, stage, controls, readout);
   return card;
 }
