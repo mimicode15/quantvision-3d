@@ -243,27 +243,25 @@ body[data-page="home"] #app {
 }
 
 .qvl-hero__grid {
-  display: grid;
-  grid-template-columns: 1fr;
-}
-
-@media (min-width: 960px) {
-  .qvl-hero__grid {
-    grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
-  }
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .qvl-hero__copy {
-  padding: 52px 0 40px;
+  width: 100%;
+  max-width: 740px;
+  padding: 52px 0 34px;
   display: flex;
   flex-direction: column;
+  align-items: center;
   justify-content: center;
+  text-align: center;
 }
 
 @media (min-width: 960px) {
   .qvl-hero__copy {
-    padding: 76px 48px 68px 0;
-    border-right: 1px solid var(--qvl-border);
+    padding: 72px 0 40px;
   }
 }
 
@@ -299,6 +297,7 @@ body[data-page="home"] #app {
   color: var(--qvl-ink);
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   perspective: 900px;
   cursor: pointer;
   user-select: none;
@@ -346,8 +345,8 @@ body[data-page="home"] #app {
 }
 
 .qvl-hero__lead {
-  max-width: 46ch;
-  margin: 0 0 28px;
+  max-width: 54ch;
+  margin: 0 auto 28px;
   font-family: var(--qvl-sans);
   font-size: clamp(15px, 1.8vw, 17px);
   font-weight: 400;
@@ -358,16 +357,20 @@ body[data-page="home"] #app {
 .qvl-hero__actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 10px;
-  margin-bottom: 36px;
+  margin-bottom: 34px;
 }
 
 .qvl-hero__meta {
+  width: 100%;
+  max-width: 580px;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   border-top: 1px solid var(--qvl-border);
   padding-top: 18px;
   gap: 16px;
+  text-align: center;
 }
 
 .qvl-metric__label {
@@ -389,16 +392,19 @@ body[data-page="home"] #app {
   font-variant-numeric: tabular-nums;
 }
 
-/* Hero Right: Interactive Bloch Sphere Widget */
+/* Hero Centerpiece: Live Bloch Sphere Preview Below */
 .qvl-hero__visual {
-  padding: 0 0 48px;
+  width: 100%;
+  max-width: 760px;
+  padding: 0 0 56px;
   display: flex;
   align-items: center;
+  justify-content: center;
 }
 
 @media (min-width: 960px) {
   .qvl-hero__visual {
-    padding: 48px 0 48px 48px;
+    padding: 8px 0 68px;
   }
 }
 

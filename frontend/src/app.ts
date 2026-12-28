@@ -1,5 +1,6 @@
 import { checkAgainstServer, type CheckResult } from "./api/noise";
-import { ManualSliders } from "./components/ManualSliders";
+import type { ControlPulseTarget } from "./components/docs/StateChip";
+import { ManualSliders, type GateName } from "./components/ManualSliders";
 import { MathHUD } from "./components/MathHUD";
 import { registerSphereDemoHandler } from "./components/QuantumTerm";
 import { RealityCheck } from "./components/RealityCheck";
@@ -24,6 +25,28 @@ import type { CardinalPole } from "./scene/SphereMesh";
 const DEG_TO_RAD = Math.PI / 180;
 const BASE_PRECESSION_RAD_PER_SEC = Math.PI / 2; // 90 deg/sec at 1x speed
 
+/** Live snapshot emitted at 60fps so the Field Guide drawer stays in sync with the 3D sphere. */
+export interface AppStateSnapshot {
+  theta: number;
+  phi: number;
+  bloch: Vec3;
+  pureBloch: Vec3;
+  purity: number;
+  p0: number;
+  p1: number;
+  noise: Noise;
+  mixed: boolean;
+  note: string;
+}
+
+/** Live hand-tracking telemetry forwarded to the Field Guide's Hand Controls tab. */
+export interface GestureTelemetry {
+  active: boolean;
+  kind: string;
+  pinchRatio: number;
+  palmHold: number;
+}
+
 /** What the UI needs from a 3D scene. BlochScene implements it; tests can pass a fake. */
 export interface SceneLike {
   setTarget(v: Vec3): void;
@@ -44,6 +67,7 @@ export interface Layout {
   stage: HTMLElement;
   dock: HTMLElement;
   docsButton: HTMLButtonElement;
+  walkthroughButton: HTMLButtonElement;
 }
 
 export function createLayout(root: HTMLElement): Layout {
@@ -57,6 +81,7 @@ export function createLayout(root: HTMLElement): Layout {
         <nav class="qv-nav" aria-label="Site">
           <a class="qv-btn qv-nav__link" href="#/">Home</a>
           <a class="qv-btn qv-nav__link" href="#/resources">Resources</a>
+          <button class="qv-btn qv-nav__tour" type="button">Walkthrough</button>
           <button class="qv-btn qv-nav__docs" type="button" aria-haspopup="dialog">Field Guide</button>
         </nav>
       </header>
@@ -67,8 +92,11 @@ export function createLayout(root: HTMLElement): Layout {
   const stage = root.querySelector<HTMLElement>(".qv-stage");
   const dock = root.querySelector<HTMLElement>(".qv-dock");
   const docsButton = root.querySelector<HTMLButtonElement>(".qv-nav__docs");
-  if (!stage || !dock || !docsButton) throw new Error("layout failed to render");
-  return { stage, dock, docsButton };
+  const walkthroughButton = root.querySelector<HTMLButtonElement>(".qv-nav__tour");
+  if (!stage || !dock || !docsButton || !walkthroughButton) {
+    throw new Error("layout failed to render");
+  }
+  return { stage, dock, docsButton, walkthroughButton };
 }
 
 interface PresetScenario {
@@ -132,15 +160,29 @@ const LAYER_OPTIONS: readonly { key: keyof SceneLayers; label: string }[] = [
 
 const SPEEDS = [0.25, 0.5, 1, 2] as const;
 
-/** What the rest of the app (gestures, tests, docs) can do to the running UI. */
+/** What the rest of the app (gestures, tests, docs, walkthrough) can do to the running UI. */
 export interface AppHandle {
   getState: () => Vec2;
   /** Current polar and azimuth angles in radians. At a pole, phi is the last known azimuth. */
   getAngles: () => { theta: number; phi: number };
+  /** Full live snapshot of qubit state, probabilities, purity, and noise. */
+  getSnapshot: () => AppStateSnapshot;
+  /** Subscribe to 60fps state changes; returns an unsubscribe function. */
+  subscribe: (listener: (snap: AppStateSnapshot) => void) => () => void;
   /** Move the state to these angles, exactly as if the sliders had been dragged there. */
   steer: (theta: number, phi: number) => void;
   /** Load a preset or deep-linked state by degrees and optional elapsed noise time in µs. */
   loadPreset: (thetaDeg: number, phiDeg: number, tUs?: number, note?: string) => void;
+  /** Apply a named single-qubit gate (X, Y, Z, H, S, T). */
+  applyGateByName: (name: GateName) => void;
+  /** Switch camera preset and sync the stage overlay pill. */
+  setCameraPreset: (preset: CameraPreset) => void;
+  /** Toggle a 3D scene visual layer and sync its stage button. */
+  setLayer: (key: keyof SceneLayers, on: boolean) => void;
+  /** Update T1/T2/t hardware noise parameters and sync RealityCheck. */
+  setNoise: (next: Partial<Noise>) => void;
+  /** Briefly flash a violet pulse highlight on the corresponding left-panel or stage control. */
+  pulseControl: (target: ControlPulseTarget) => void;
   /** Stop timers so the page can be left (used by the router). */
   dispose: () => void;
   /** The Bloch vector on screen right now (shorter than 1 once noise has acted). */
@@ -159,14 +201,54 @@ export function startApp(dock: HTMLElement, scene: SceneLike, stage?: HTMLElemen
   let checkTimer: ReturnType<typeof setTimeout> | undefined;
   let checkId = 0;
 
+  const listeners = new Set<(snap: AppStateSnapshot) => void>();
+
   // Live Larmor phase precession playback state
   let playing = false;
   let speed: (typeof SPEEDS)[number] = 1;
   let stageBar: HTMLElement | null = null;
   let playBtn: HTMLButtonElement | null = null;
 
+  // Stage bar sync helpers
+  const camButtons: HTMLButtonElement[] = [];
+  let moveCamIndicator: ((target: HTMLButtonElement) => void) | null = null;
+  const layerState: SceneLayers = {
+    wireframe: true,
+    equator: true,
+    projection: true,
+    trail: true,
+    ghost: true,
+  };
+  const layerButtons = new Map<keyof SceneLayers, HTMLButtonElement>();
+
   // The prepared state is always pure. What you see is that state after noise.t of decay.
   const shownBloch = (): Vec3 => evolveBloch(blochVector(state), noise.current);
+
+  const buildSnapshot = (note: string): AppStateSnapshot => {
+    const pureBloch = blochVector(state);
+    const bloch = evolveBloch(pureBloch, noise.current);
+    const [theta] = anglesFromState(state);
+    const mixed = noise.current.t > 0 && Math.hypot(...bloch) < 1 - 1e-9;
+    const purity = purityFromBloch(bloch);
+    return {
+      theta,
+      phi: phiMemory,
+      bloch,
+      pureBloch,
+      purity,
+      p0: (1 + bloch[2]) / 2,
+      p1: (1 - bloch[2]) / 2,
+      noise: { ...noise.current },
+      mixed,
+      note,
+    };
+  };
+
+  const emitSnapshot = (note: string): void => {
+    if (listeners.size === 0) return;
+    const snap = buildSnapshot(note);
+    for (const fn of listeners) fn(snap);
+  };
 
   const show = (note: string): void => {
     lastNote = note;
@@ -178,6 +260,7 @@ export function startApp(dock: HTMLElement, scene: SceneLike, stage?: HTMLElemen
     else hud.show(state, note);
     noise.showPurity(purityFromBloch(bloch));
     scheduleCheck(bloch);
+    emitSnapshot(note);
   };
 
   // Ask the backend the same question, a moment after the sliders stop moving.
@@ -246,6 +329,57 @@ export function startApp(dock: HTMLElement, scene: SceneLike, stage?: HTMLElemen
     });
   };
 
+  const applyGateByName = (name: GateName): void => {
+    stopPlayback();
+    apply(applyGate(GATES[name], state), { note: `Applied ${name}` });
+  };
+
+  const setCameraPreset = (preset: CameraPreset): void => {
+    const idx = CAMERA_OPTIONS.findIndex((o) => o.id === preset);
+    if (idx >= 0 && camButtons[idx]) {
+      const target = camButtons[idx];
+      for (const b of camButtons) {
+        const active = b === target;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-pressed", String(active));
+      }
+      moveCamIndicator?.(target);
+    }
+    scene.setCameraPreset?.(preset);
+  };
+
+  const setLayer = (key: keyof SceneLayers, on: boolean): void => {
+    layerState[key] = on;
+    const btn = layerButtons.get(key);
+    if (btn) {
+      btn.classList.toggle("is-active", on);
+      btn.setAttribute("aria-pressed", String(on));
+    }
+    scene.setLayers?.({ [key]: on });
+  };
+
+  const setNoise = (next: Partial<Noise>): void => {
+    noise.setNoise(next, true);
+  };
+
+  const pulseControl = (target: ControlPulseTarget): void => {
+    let el: HTMLElement | null = null;
+    if (target === "theta")
+      el = dock.querySelector("#qv-theta")?.closest<HTMLElement>(".qv-row") ?? null;
+    else if (target === "phi")
+      el = dock.querySelector("#qv-phi")?.closest<HTMLElement>(".qv-row") ?? null;
+    else if (target === "measure") el = dock.querySelector<HTMLElement>(".qv-btn--primary");
+    else if (target === "noise") el = noise.element;
+    else if (target === "camera") el = stageBar;
+    else el = dock.querySelector<HTMLElement>(`[data-gate="${target}"]`);
+
+    if (!el) return;
+    el.classList.remove("qv-control-pulse");
+    void el.offsetWidth;
+    el.classList.add("qv-control-pulse");
+    setTimeout(() => el?.classList.remove("qv-control-pulse"), 900);
+  };
+
   // Wire 3D cardinal pole clicks directly to the qubit state
   scene.onPoleSelect?.((pole) => {
     loadPreset(pole.thetaDeg, pole.phiDeg, noise.current.t, `Snapped to ${pole.ket}`);
@@ -256,10 +390,7 @@ export function startApp(dock: HTMLElement, scene: SceneLike, stage?: HTMLElemen
       stopPlayback();
       apply(stateFromAngles(theta, phi), { syncSliders: false, phi });
     },
-    onGate: (name) => {
-      stopPlayback();
-      apply(applyGate(GATES[name], state), { note: `Applied ${name}` });
-    },
+    onGate: (name) => applyGateByName(name),
     onReset: () => {
       stopPlayback();
       noise.rewind();
@@ -287,6 +418,7 @@ export function startApp(dock: HTMLElement, scene: SceneLike, stage?: HTMLElemen
   // Build Sandbox Playback + Curated Presets Card
   const sandbox = make("section", "qv-card qv-sandbox");
   sandbox.setAttribute("aria-label", "Playback and preset scenarios");
+  sandbox.dataset.tour = "playback";
   sandbox.append(make("h2", undefined, "Playback & presets"));
 
   const playRow = make("div", "qv-sandbox__controls");
@@ -315,11 +447,13 @@ export function startApp(dock: HTMLElement, scene: SceneLike, stage?: HTMLElemen
       state = stateFromAngles(curTheta, nextPhi);
       const bloch = shownBloch();
       const mixed = noise.current.t > 0 && Math.hypot(...bloch) < 1 - 1e-9;
+      const tickNote = `Larmor precession (${speed}×)`;
       scene.snapTo(bloch);
       scene.setGhost?.(mixed ? blochVector(state) : null);
-      if (mixed) hud.showMixed(bloch, `Larmor precession (${speed}×)`);
-      else hud.show(state, `Larmor precession (${speed}×)`);
+      if (mixed) hud.showMixed(bloch, tickNote);
+      else hud.show(state, tickNote);
       tray.setAngles(curTheta, nextPhi);
+      emitSnapshot(tickNote);
     });
   };
 
@@ -388,6 +522,7 @@ export function startApp(dock: HTMLElement, scene: SceneLike, stage?: HTMLElemen
   // Build Stage Overlay Bar (Camera Presets with sliding editorial pill + Visual Layer Toggles)
   if (stage) {
     stageBar = make("div", "qv-stagebar");
+    stageBar.dataset.tour = "stagebar";
     stageBar.setAttribute("aria-label", "Camera and scene layers");
 
     const camWrap = make("div", "qv-pillbar");
@@ -397,8 +532,7 @@ export function startApp(dock: HTMLElement, scene: SceneLike, stage?: HTMLElemen
     indicator.setAttribute("aria-hidden", "true");
     camWrap.append(indicator);
 
-    const camButtons: HTMLButtonElement[] = [];
-    const moveIndicator = (target: HTMLButtonElement): void => {
+    moveCamIndicator = (target: HTMLButtonElement): void => {
       indicator.style.width = `${target.offsetWidth}px`;
       indicator.style.transform = `translateX(${target.offsetLeft}px)`;
     };
@@ -408,26 +542,11 @@ export function startApp(dock: HTMLElement, scene: SceneLike, stage?: HTMLElemen
       btn.type = "button";
       btn.classList.toggle("is-active", idx === 0);
       btn.setAttribute("aria-pressed", String(idx === 0));
-      btn.addEventListener("click", () => {
-        for (const b of camButtons) {
-          const active = b === btn;
-          b.classList.toggle("is-active", active);
-          b.setAttribute("aria-pressed", String(active));
-        }
-        moveIndicator(btn);
-        scene.setCameraPreset?.(opt.id);
-      });
+      btn.addEventListener("click", () => setCameraPreset(opt.id));
       camButtons.push(btn);
       camWrap.append(btn);
     });
 
-    const layerState: SceneLayers = {
-      wireframe: true,
-      equator: true,
-      projection: true,
-      trail: true,
-      ghost: true,
-    };
     const layerWrap = make("div", "qv-layers");
     layerWrap.setAttribute("role", "group");
     layerWrap.setAttribute("aria-label", "Visual layer toggles");
@@ -435,25 +554,26 @@ export function startApp(dock: HTMLElement, scene: SceneLike, stage?: HTMLElemen
       const btn = make("button", "qv-layer-btn is-active", opt.label);
       btn.type = "button";
       btn.setAttribute("aria-pressed", "true");
-      btn.addEventListener("click", () => {
-        layerState[opt.key] = !layerState[opt.key];
-        btn.classList.toggle("is-active", layerState[opt.key]);
-        btn.setAttribute("aria-pressed", String(layerState[opt.key]));
-        scene.setLayers?.({ [opt.key]: layerState[opt.key] });
-      });
+      btn.addEventListener("click", () => setLayer(opt.key, !layerState[opt.key]));
+      layerButtons.set(opt.key, btn);
       layerWrap.append(btn);
     }
 
     stageBar.append(camWrap, layerWrap);
     stage.append(stageBar);
     requestAnimationFrame(() => {
-      if (camButtons[0]) moveIndicator(camButtons[0]);
+      if (camButtons[0]) moveCamIndicator?.(camButtons[0]);
     });
   }
 
   registerSphereDemoHandler((demo) => {
     loadPreset(demo.thetaDeg, demo.phiDeg, demo.tUs ?? 0, `Demo: ${demo.label}`);
   });
+
+  // Tag dock cards for the EconLearn-style spotlight walkthrough
+  hud.element.dataset.tour = "state";
+  tray.element.dataset.tour = "controls";
+  noise.element.dataset.tour = "reality";
 
   dock.append(hud.element, tray.element, sandbox, noise.element);
   scene.snapTo(blochVector(state));
@@ -466,12 +586,26 @@ export function startApp(dock: HTMLElement, scene: SceneLike, stage?: HTMLElemen
       const [theta] = anglesFromState(state);
       return { theta, phi: phiMemory };
     },
+    getSnapshot: () => buildSnapshot(lastNote),
+    subscribe: (listener) => {
+      listeners.add(listener);
+      listener(buildSnapshot(lastNote));
+      return () => {
+        listeners.delete(listener);
+      };
+    },
     steer: (theta, phi) => {
       stopPlayback();
       apply(stateFromAngles(theta, phi), { note: "Steering with your hand", phi });
     },
     loadPreset,
+    applyGateByName,
+    setCameraPreset,
+    setLayer,
+    setNoise,
+    pulseControl,
     dispose: () => {
+      listeners.clear();
       registerSphereDemoHandler(null);
       stopPlayback();
       clearTimeout(checkTimer);

@@ -2,6 +2,7 @@ import "katex/dist/katex.min.css";
 import "./index.css";
 import { createLayout, startApp, type AppHandle, type SceneLike } from "./app";
 import { DocsDrawer } from "./components/DocsDrawer";
+import { SimulatorWalkthrough } from "./components/SimulatorWalkthrough";
 import { installErrorBoundary } from "./errors/boundary";
 import { mountLanding } from "./pages/landing";
 import { mountResources } from "./pages/resources";
@@ -51,14 +52,29 @@ const mountPlayground: Mount = (el) => {
   let scene: BlochScene | null = null;
   let app: AppHandle | null = null;
   let vision: VisionHandle | null = null;
+  let unsubscribeDocs: (() => void) | null = null;
 
   const drawer = new DocsDrawer({
-    onLoadState: (thetaDeg, phiDeg, tUs = 0, note) => {
-      app?.loadPreset(thetaDeg, phiDeg, tUs, note);
+    actions: {
+      loadState: (thetaDeg, phiDeg, tUs = 0, note) => app?.loadPreset(thetaDeg, phiDeg, tUs, note),
+      applyGate: (name) => app?.applyGateByName(name),
+      setCamera: (preset) => app?.setCameraPreset(preset),
+      setLayer: (key, on) => app?.setLayer(key, on),
+      setNoise: (next) => app?.setNoise(next),
+      measureNow: (source) => app?.measureNow(source),
+      pulseControl: (target) => app?.pulseControl(target),
     },
   });
   el.append(drawer.element);
   layout.docsButton.addEventListener("click", () => drawer.open(layout.docsButton));
+
+  const walkthrough = new SimulatorWalkthrough({
+    root: el,
+    getApp: () => app,
+    drawer,
+  });
+  el.append(walkthrough.element, walkthrough.promptPill);
+  layout.walkthroughButton.addEventListener("click", () => walkthrough.start());
 
   // Frame-rate readout for profiling. Open the page with ?perf, or press Shift+P.
   const perf = new PerfOverlay(() => ({
@@ -92,6 +108,7 @@ const mountPlayground: Mount = (el) => {
   const applyDeepLink = (): void => {
     const params = parsePlayParams(window.location.hash);
     if (!params || !app) return;
+    walkthrough.promptPill.hidden = true;
     app.loadPreset(params.theta ?? 0, params.phi ?? 0, params.t ?? 0, "Loaded from link");
   };
 
@@ -123,10 +140,11 @@ const mountPlayground: Mount = (el) => {
       const noScene: SceneLike = { setTarget: () => {}, snapTo: () => {} };
       app = startApp(layout.dock, noScene);
     }
+    unsubscribeDocs = app.subscribe((snap) => drawer.updateState(snap));
     applyDeepLink();
     // Mounted last so the WebGL fallback above can't wipe it. The camera stays off until the user clicks.
     vision = startVision(layout.stage);
-    attachGestures(vision, app);
+    attachGestures(vision, app, {}, (telemetry) => drawer.updateGesture(telemetry));
   };
   void boot();
 
@@ -134,6 +152,8 @@ const mountPlayground: Mount = (el) => {
     gone = true;
     clearTimeout(restoreTimer);
     window.removeEventListener("keydown", onKey);
+    unsubscribeDocs?.();
+    walkthrough.dispose();
     perf.dispose();
     vision?.pipeline.stop();
     app?.dispose();

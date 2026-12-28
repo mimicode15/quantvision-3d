@@ -205,12 +205,6 @@ export function mountLanding(root: HTMLElement): () => void {
   const heroGrid = make("div", "qvl-hero__grid");
 
   const heroCopy = make("div", "qvl-hero__copy");
-  const eyebrow = make("p", "qvl-eyebrow");
-  eyebrow.append(
-    make("span", "qvl-eyebrow__dot"),
-    document.createTextNode("QUANTUM STATE VISUALIZER"),
-  );
-
   const heading = createDominoHeading("QUANTVISION", signal);
   const lead = make("p", "qvl-hero__lead");
   lead.append(
@@ -244,7 +238,7 @@ export function mountLanding(root: HTMLElement): () => void {
   addMetric("Tracking", quantumTerm("mediapipe", "Local MediaPipe"));
   addMetric("Verification", quantumTerm("qiskit-parity", "Qiskit Parity"));
 
-  heroCopy.append(eyebrow, heading, lead, heroActions, heroMeta);
+  heroCopy.append(heading, lead, heroActions, heroMeta);
 
   const heroVisual = make("div", "qvl-hero__visual");
   heroVisual.append(createHeroSphere(signal));

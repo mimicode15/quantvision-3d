@@ -1,13 +1,18 @@
-import {
-  DEEP_DIVE_TABS,
-  DOC_SECTIONS,
-  EQUATION_SYMBOLS,
-  GLOSSARY_TERMS,
-  type Block,
-} from "../content/docs";
+import type { AppStateSnapshot, GestureTelemetry } from "../app";
+import { DEEP_DIVE_TABS, DOC_SECTIONS, GLOSSARY_TERMS, type Block } from "../content/docs";
 import { make } from "../dom";
-import { enrichWithQuantumTerms } from "./QuantumTerm";
+import { clampT2 } from "../math/decoherence";
+import {
+  CAMERA_CHIP_SPECS,
+  createStateChip,
+  enrichTextWithChips,
+  type DocsActions,
+} from "./docs/StateChip";
+import { DocsCommandSearch } from "./docs/DocsCommandSearch";
+import { buildGuidedTourCard } from "./docs/GuidedTourCard";
+import { buildLiveMathExplorer, type LiveMathExplorerHandle } from "./docs/LiveMathExplorer";
 import type { KatexLike } from "./MathHUD";
+import { enrichWithQuantumTerms } from "./QuantumTerm";
 
 const loadKatex = async (): Promise<KatexLike> => {
   const { render } = await import("katex");
@@ -15,38 +20,98 @@ const loadKatex = async (): Promise<KatexLike> => {
 };
 
 const FOCUSABLE = 'button, a[href], input, [tabindex]:not([tabindex="-1"])';
-const DEG = Math.PI / 180;
+
+const NOOP_ACTIONS: DocsActions = {
+  loadState: () => {},
+  applyGate: () => {},
+  setCamera: () => {},
+  setLayer: () => {},
+  setNoise: () => {},
+  measureNow: () => {},
+  pulseControl: () => {},
+};
 
 export interface DocsDrawerOptions {
   loader?: () => Promise<KatexLike>;
   onLoadState?: (thetaDeg: number, phiDeg: number, tUs?: number, note?: string) => void;
+  actions?: Partial<DocsActions>;
 }
 
-/** An interactive slide-in learning companion: search, tabs, equation explorer, mini Bloch sandbox, and glossary. */
+interface TabDef {
+  readonly id: string;
+  readonly label: string;
+}
+
+const TABS: readonly TabDef[] = [
+  { id: "hands", label: "Hand controls" },
+  { id: "sphere", label: "What you are looking at" },
+  { id: "math", label: "The math" },
+  { id: "noise", label: "Hardware" },
+  { id: "glossary", label: "Glossary" },
+];
+
+/** Live two-way Field Guide drawer synced at 60fps with the 3D Bloch sphere and left controls. */
 export class DocsDrawer {
   readonly element: HTMLElement;
   private readonly panel: HTMLElement;
   private readonly closeButton: HTMLButtonElement;
+  private readonly widthButton: HTMLButtonElement;
   private readonly searchInput: HTMLInputElement;
+  private readonly commandSearch: DocsCommandSearch;
   private readonly body: HTMLElement;
+  private readonly progressFill: HTMLElement;
   private readonly loader: () => Promise<KatexLike>;
-  private readonly onLoadState?: (
-    thetaDeg: number,
-    phiDeg: number,
-    tUs?: number,
-    note?: string,
-  ) => void;
+  private readonly actions: DocsActions;
+
   private opener: HTMLElement | null = null;
   private rendered = false;
+  private wide = false;
+  private activeTabIdx = 0;
   private navButtons: HTMLButtonElement[] = [];
   private navIndicator: HTMLElement | null = null;
+  private tabPanels = new Map<string, HTMLElement>();
+
+  // Live two-way sync elements
+  private statusText!: HTMLElement;
+  private pillTheta!: HTMLElement;
+  private pillPhi!: HTMLElement;
+  private pillP0!: HTMLElement;
+  private pillPurity!: HTMLElement;
+  private mathExplorer: LiveMathExplorerHandle | null = null;
+
+  // Tab 1: Gesture simulator & live tracker elements
+  private gestureModeBadge: HTMLElement | null = null;
+  private pinchFill: HTMLElement | null = null;
+  private tiltFill: HTMLElement | null = null;
+  private palmFill: HTMLElement | null = null;
+  private gestureThetaInput: HTMLInputElement | null = null;
+  private gesturePhiInput: HTMLInputElement | null = null;
+  private gestureThetaOut: HTMLElement | null = null;
+  private gesturePhiOut: HTMLElement | null = null;
+
+  // Tab 4: Hardware decoherence demo elements
+  private hwTInput: HTMLInputElement | null = null;
+  private hwT1Input: HTMLInputElement | null = null;
+  private hwT2Input: HTMLInputElement | null = null;
+  private hwTOut: HTMLElement | null = null;
+  private hwT1Out: HTMLElement | null = null;
+  private hwT2Out: HTMLElement | null = null;
+  private hwPurityBar: HTMLElement | null = null;
+  private hwPurityText: HTMLElement | null = null;
+
+  private lastSnap: AppStateSnapshot | null = null;
 
   constructor(optionsOrLoader?: DocsDrawerOptions | (() => Promise<KatexLike>)) {
     if (typeof optionsOrLoader === "function") {
       this.loader = optionsOrLoader;
+      this.actions = NOOP_ACTIONS;
     } else {
       this.loader = optionsOrLoader?.loader ?? loadKatex;
-      this.onLoadState = optionsOrLoader?.onLoadState;
+      this.actions = {
+        ...NOOP_ACTIONS,
+        ...(optionsOrLoader?.onLoadState ? { loadState: optionsOrLoader.onLoadState } : {}),
+        ...(optionsOrLoader?.actions ?? {}),
+      };
     }
 
     this.element = make("div", "qv-drawer");
@@ -60,134 +125,300 @@ export class DocsDrawer {
     this.panel.setAttribute("aria-modal", "true");
     this.panel.setAttribute("aria-labelledby", "qv-docs-title");
 
+    // Header: Field Guide + Expand/Compact width toggle + Close
     const head = make("div", "qv-drawer__head");
     const title = make("h2", undefined, "Field Guide");
     title.id = "qv-docs-title";
+
+    const headControls = make("div", "qv-drawer__head-actions");
+    this.widthButton = make("button", "qv-btn qv-drawer__width", "Expand ↔");
+    this.widthButton.type = "button";
+    this.widthButton.setAttribute("aria-pressed", "false");
+    this.widthButton.addEventListener("click", () => this.toggleWidth());
+
     this.closeButton = make("button", "qv-btn qv-drawer__close", "Close");
     this.closeButton.type = "button";
     this.closeButton.addEventListener("click", () => this.close());
-    head.append(title, this.closeButton);
+    headControls.append(this.widthButton, this.closeButton);
+    head.append(title, headControls);
 
-    // Search bar with Cmd/Ctrl+K support
+    // Search bar + floating ⌘K Command Palette
     const searchWrap = make("div", "qv-drawer__search");
     this.searchInput = make("input", "qv-drawer__input");
     this.searchInput.type = "search";
     this.searchInput.placeholder = "Search concepts, gates, or glossary terms… (⌘K)";
-    this.searchInput.setAttribute("aria-label", "Filter documentation and glossary");
-    this.searchInput.addEventListener("input", () => this.applyFilter());
-    this.searchInput.addEventListener("keydown", (e: KeyboardEvent) => {
-      if (e.key === "Enter") {
-        const firstVisible = this.body.querySelector<HTMLElement>(".qv-doc:not([hidden])");
-        firstVisible?.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-    });
-    searchWrap.append(this.searchInput);
+    this.searchInput.setAttribute("aria-label", "Search Field Guide and commands");
 
-    // Sliding active-pill nav tabs
+    this.commandSearch = new DocsCommandSearch({
+      input: this.searchInput,
+      actions: this.actions,
+      onJumpToTab: (tabId) => {
+        const idx = TABS.findIndex((t) => t.id === tabId);
+        if (idx >= 0) this.selectTab(idx, true);
+      },
+    });
+    searchWrap.append(this.searchInput, this.commandSearch.dropdown);
+
+    // Sticky spring-animated tab bar + 2px violet reading progress bar
+    const navWrap = make("div", "qv-drawer__navwrap");
     const nav = make("nav", "qv-drawer__nav qv-pillbar");
-    nav.setAttribute("aria-label", "Docs sections");
+    nav.setAttribute("aria-label", "Field Guide tabs");
+    nav.setAttribute("role", "tablist");
     this.navIndicator = make("span", "qv-pillbar__indicator");
     this.navIndicator.setAttribute("aria-hidden", "true");
     nav.append(this.navIndicator);
 
-    const tabs = [
-      ...DOC_SECTIONS.map((s) => ({ id: s.id, title: s.title })),
-      { id: "glossary", title: "Glossary" },
-    ];
-
-    tabs.forEach((tab, idx) => {
-      const link = make("button", "qv-pillbar__btn qv-drawer__link", tab.title);
-      link.type = "button";
-      link.classList.toggle("is-active", idx === 0);
-      link.addEventListener("click", () => {
-        this.setActiveNav(link);
-        const target = this.body.querySelector(`#qv-doc-${tab.id}`);
-        if (target instanceof HTMLElement) {
-          target.scrollIntoView({ behavior: "smooth", block: "start" });
-          target.focus({ preventScroll: true });
-        }
-      });
-      this.navButtons.push(link);
-      nav.append(link);
+    TABS.forEach((tab, idx) => {
+      const btn = make("button", "qv-pillbar__btn", tab.label);
+      btn.type = "button";
+      btn.setAttribute("role", "tab");
+      btn.classList.toggle("is-active", idx === 0);
+      btn.setAttribute("aria-selected", String(idx === 0));
+      btn.addEventListener("click", () => this.selectTab(idx, true));
+      this.navButtons.push(btn);
+      nav.append(btn);
     });
 
+    const progressTrack = make("div", "qv-drawer__progress");
+    progressTrack.setAttribute("aria-hidden", "true");
+    this.progressFill = make("div", "qv-drawer__progress-fill");
+    progressTrack.append(this.progressFill);
+    navWrap.append(nav, progressTrack);
+
+    // Body with scroll progress tracking
     this.body = make("div", "qv-drawer__body");
-    this.panel.append(head, searchWrap, nav, this.body);
+    this.body.addEventListener("scroll", () => this.updateReadingProgress(), { passive: true });
+
+    // Live contextual status banner
+    this.body.append(this.buildLiveStatusBanner());
+
+    this.panel.append(head, searchWrap, navWrap, this.body);
     this.element.append(backdrop, this.panel);
     this.element.addEventListener("keydown", (event) => this.onKey(event));
+    window.addEventListener("keydown", (event) => this.onGlobalKey(event));
   }
 
   get isOpen(): boolean {
     return !this.element.hidden;
   }
 
-  open(opener?: HTMLElement): void {
-    if (this.isOpen) return;
+  open(opener?: HTMLElement | null): void {
     this.opener = opener ?? (document.activeElement as HTMLElement | null);
-    if (!this.rendered) this.render();
+    if (!this.rendered) {
+      this.rendered = true;
+      this.buildContent();
+    }
     this.element.hidden = false;
     requestAnimationFrame(() => {
       this.element.classList.add("qv-drawer--open");
-      if (this.navButtons[0]) this.setActiveNav(this.navButtons[0]);
+      this.moveNavIndicator(this.navButtons[this.activeTabIdx]);
+      this.updateReadingProgress();
     });
+    if (this.lastSnap) this.updateState(this.lastSnap);
     this.closeButton.focus();
   }
 
   close(): void {
-    if (!this.isOpen) return;
+    if (this.element.hidden) return;
+    this.commandSearch.close();
     this.element.classList.remove("qv-drawer--open");
     this.element.hidden = true;
     this.opener?.focus();
     this.opener = null;
   }
 
-  private setActiveNav(target: HTMLButtonElement): void {
-    for (const btn of this.navButtons) btn.classList.toggle("is-active", btn === target);
-    if (this.navIndicator) {
-      this.navIndicator.style.width = `${target.offsetWidth}px`;
-      this.navIndicator.style.transform = `translateX(${target.offsetLeft}px)`;
+  toggleWidth(): void {
+    this.wide = !this.wide;
+    this.panel.classList.toggle("qv-drawer__panel--wide", this.wide);
+    this.widthButton.textContent = this.wide ? "Compact ↔" : "Expand ↔";
+    this.widthButton.setAttribute("aria-pressed", String(this.wide));
+    requestAnimationFrame(() => this.moveNavIndicator(this.navButtons[this.activeTabIdx]));
+  }
+
+  selectTabById(tabId: string): void {
+    const idx = TABS.findIndex((t) => t.id === tabId);
+    if (idx >= 0) this.selectTab(idx, false);
+  }
+
+  /** Called at 60fps whenever the central qubit state changes. */
+  updateState(snap: AppStateSnapshot): void {
+    this.lastSnap = snap;
+    const thetaDeg = Math.round((snap.theta * 180) / Math.PI);
+    const phiDeg = Math.round(((((snap.phi * 180) / Math.PI) % 360) + 360) % 360);
+    const p0Pct = Math.round(snap.p0 * 100);
+    const p1Pct = Math.round(snap.p1 * 100);
+
+    this.pillTheta.textContent = "θ " + thetaDeg + "°";
+    this.pillPhi.textContent = "φ " + phiDeg + "°";
+    this.pillP0.textContent = "P(0) " + p0Pct + "%";
+    this.pillPurity.textContent = "Tr ρ² " + snap.purity.toFixed(2);
+
+    if (snap.mixed) {
+      this.statusText.textContent =
+        "Mixed interior state (Tr ρ² = " +
+        snap.purity.toFixed(2) +
+        ") — coherence shrinking under T₁/T₂ noise.";
+    } else if (thetaDeg <= 4) {
+      this.statusText.textContent = "Pinned at North Pole |0⟩ — 100% probability of measuring 0.";
+    } else if (thetaDeg >= 176) {
+      this.statusText.textContent = "Pinned at South Pole |1⟩ — 100% probability of measuring 1.";
+    } else if (Math.abs(thetaDeg - 90) <= 6) {
+      this.statusText.textContent =
+        "In superposition near the equator (φ = " + phiDeg + "°) — 50/50 collapse odds.";
+    } else {
+      this.statusText.textContent =
+        "Pure superposition on the surface — " + p0Pct + "% chance of |0⟩, " + p1Pct + "% of |1⟩.";
+    }
+
+    this.mathExplorer?.update(snap);
+
+    if (this.gestureThetaInput && this.gestureThetaOut) {
+      this.gestureThetaInput.value = String(thetaDeg);
+      this.gestureThetaOut.textContent = thetaDeg + "°";
+    }
+    if (this.gesturePhiInput && this.gesturePhiOut) {
+      this.gesturePhiInput.value = String(phiDeg);
+      this.gesturePhiOut.textContent = phiDeg + "°";
+    }
+
+    if (
+      this.hwTInput &&
+      this.hwTOut &&
+      this.hwT1Input &&
+      this.hwT1Out &&
+      this.hwT2Input &&
+      this.hwT2Out
+    ) {
+      this.hwTInput.value = String(Math.round(snap.noise.t));
+      this.hwTOut.textContent = Math.round(snap.noise.t) + " µs";
+      this.hwT1Input.value = String(Math.round(snap.noise.t1));
+      this.hwT1Out.textContent = Math.round(snap.noise.t1) + " µs";
+      const maxT2 = Math.min(600, Math.round(snap.noise.t1 * 2));
+      this.hwT2Input.max = String(maxT2);
+      const t2 = Math.round(clampT2(snap.noise.t2, snap.noise.t1));
+      this.hwT2Input.value = String(t2);
+      this.hwT2Out.textContent = t2 + " µs";
+    }
+    if (this.hwPurityBar && this.hwPurityText) {
+      const rLen = Math.hypot(snap.bloch[0], snap.bloch[1], snap.bloch[2]);
+      const pct = Math.max(0, Math.min(100, ((snap.purity - 0.5) / 0.5) * 100));
+      this.hwPurityBar.style.width = pct.toFixed(1) + "%";
+      this.hwPurityText.textContent =
+        "|r| = " + rLen.toFixed(3) + " · Tr ρ² = " + snap.purity.toFixed(3);
     }
   }
 
-  private applyFilter(): void {
-    const q = this.searchInput.value.trim().toLowerCase();
-    const sections = this.body.querySelectorAll<HTMLElement>(".qv-doc");
-    for (const sec of sections) {
-      if (sec.id === "qv-doc-glossary") {
-        let visibleTerms = 0;
-        const cards = sec.querySelectorAll<HTMLElement>(".qv-gloss__item");
-        for (const card of cards) {
-          const match = !q || (card.dataset.search ?? "").includes(q);
-          card.hidden = !match;
-          if (match) visibleTerms++;
-        }
-        sec.hidden = q.length > 0 && visibleTerms === 0;
-      } else {
-        const text = (sec.textContent ?? "").toLowerCase();
-        sec.hidden = q.length > 0 && !text.includes(q);
+  /** Called by the MediaPipe gesture pipeline to light up the Hand Controls live gauges. */
+  updateGesture(telemetry: GestureTelemetry): void {
+    if (!this.gestureModeBadge || !this.pinchFill || !this.tiltFill || !this.palmFill) return;
+    if (!telemetry.active) {
+      this.gestureModeBadge.textContent = "Preview mode";
+      this.gestureModeBadge.classList.remove("is-live");
+      this.pinchFill.style.width = "0%";
+      this.tiltFill.style.width = "0%";
+      this.palmFill.style.width = "0%";
+      return;
+    }
+    this.gestureModeBadge.textContent = "Camera live · " + telemetry.kind;
+    this.gestureModeBadge.classList.add("is-live");
+    const pinchPct = Math.max(0, Math.min(100, (1 - telemetry.pinchRatio) * 120));
+    const isPinch = telemetry.kind === "pinch";
+    this.pinchFill.style.width =
+      (isPinch ? Math.max(45, pinchPct) : pinchPct * 0.4).toFixed(0) + "%";
+    this.tiltFill.style.width = (isPinch ? 72 : 12) + "%";
+    this.palmFill.style.width =
+      Math.round(Math.max(0, Math.min(1, telemetry.palmHold)) * 100) + "%";
+  }
+
+  private buildLiveStatusBanner(): HTMLElement {
+    const card = make("div", "qv-live-banner");
+    card.setAttribute("aria-live", "polite");
+    const head = make("div", "qv-live-banner__head");
+    const dot = make("span", "qv-live-banner__dot");
+    dot.setAttribute("aria-hidden", "true");
+    head.append(dot, make("span", "qv-live-banner__label", "LIVE QUBIT TELEMETRY"));
+
+    this.statusText = make(
+      "p",
+      "qv-live-banner__text",
+      "Pinned at North Pole |0⟩ — 100% probability of measuring 0.",
+    );
+
+    const pills = make("div", "qv-live-banner__pills");
+    this.pillTheta = make("span", "qv-live-pill", "θ 0°");
+    this.pillPhi = make("span", "qv-live-pill", "φ 0°");
+    this.pillP0 = make("span", "qv-live-pill", "P(0) 100%");
+    this.pillPurity = make("span", "qv-live-pill", "Tr ρ² 1.00");
+    pills.append(this.pillTheta, this.pillPhi, this.pillP0, this.pillPurity);
+
+    card.append(head, this.statusText, pills);
+    return card;
+  }
+
+  private moveNavIndicator(target?: HTMLButtonElement): void {
+    if (!target || !this.navIndicator) return;
+    this.navIndicator.style.width = target.offsetWidth + "px";
+    this.navIndicator.style.transform = "translateX(" + target.offsetLeft + "px)";
+  }
+
+  private selectTab(nextIdx: number, scrollTop: boolean): void {
+    const prevIdx = this.activeTabIdx;
+    const dir = nextIdx >= prevIdx ? "right" : "left";
+    this.activeTabIdx = nextIdx;
+
+    this.navButtons.forEach((btn, idx) => {
+      const active = idx === nextIdx;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", String(active));
+    });
+    this.moveNavIndicator(this.navButtons[nextIdx]);
+
+    const activeId = TABS[nextIdx].id;
+    for (const [id, panel] of this.tabPanels.entries()) {
+      const show = id === activeId;
+      panel.hidden = !show;
+      panel.classList.remove("is-enter-right", "is-enter-left");
+      if (show && nextIdx !== prevIdx) {
+        void panel.offsetWidth;
+        panel.classList.add(dir === "right" ? "is-enter-right" : "is-enter-left");
       }
+    }
+
+    if (scrollTop) this.body.scrollTo({ top: 0, behavior: "smooth" });
+    this.updateReadingProgress();
+  }
+
+  private updateReadingProgress(): void {
+    const maxScroll = this.body.scrollHeight - this.body.clientHeight;
+    const pct =
+      maxScroll <= 2 ? 100 : Math.min(100, Math.max(0, (this.body.scrollTop / maxScroll) * 100));
+    this.progressFill.style.width = pct.toFixed(1) + "%";
+  }
+
+  private onGlobalKey(event: KeyboardEvent): void {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      if (this.element.hidden) this.open();
+      requestAnimationFrame(() => {
+        this.searchInput.focus();
+        this.searchInput.select();
+      });
     }
   }
 
   private onKey(event: KeyboardEvent): void {
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-      event.preventDefault();
-      this.searchInput.focus();
-      this.searchInput.select();
-      return;
-    }
     if (event.key === "Escape") {
-      event.stopPropagation();
+      event.preventDefault();
       this.close();
       return;
     }
     if (event.key !== "Tab") return;
-    const items = [...this.panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-      (el) => !el.hidden && el.offsetParent !== null,
+    const focusable = Array.from(this.panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+      (n) => !n.hidden && n.offsetParent !== null,
     );
-    const first = items[0];
-    const last = items[items.length - 1];
-    if (!first || !last) return;
+    if (focusable.length === 0) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
     if (event.shiftKey && document.activeElement === first) {
       event.preventDefault();
       last.focus();
@@ -197,254 +428,268 @@ export class DocsDrawer {
     }
   }
 
-  private render(): void {
-    this.rendered = true;
-    const mathNodes: { el: HTMLElement; tex: string }[] = [];
+  private buildContent(): void {
+    const mathTargets: { el: HTMLElement; tex: string }[] = [];
 
-    for (const section of DOC_SECTIONS) {
-      const wrap = make("section", "qv-doc");
-      wrap.id = `qv-doc-${section.id}`;
-      wrap.tabIndex = -1;
-      wrap.append(make("h3", undefined, section.title));
-      for (const block of section.blocks) {
-        wrap.append(this.buildBlock(block, mathNodes));
+    for (const sec of DOC_SECTIONS) {
+      const panel = make("section", "qv-doc qv-doc-panel");
+      panel.id = "qv-doc-" + sec.id;
+      panel.setAttribute("role", "tabpanel");
+      panel.hidden = sec.id !== TABS[0].id;
+
+      const h3 = make("h3", "qv-doc__sticky", sec.title);
+      panel.append(h3);
+
+      // Embed tab-specific live mini-widgets at the top of each tab
+      if (sec.id === "hands") {
+        panel.append(this.buildGestureSimulatorCard());
+      } else if (sec.id === "sphere") {
+        panel.append(buildGuidedTourCard(this.actions));
+        panel.append(this.buildCameraChipBar());
+      } else if (sec.id === "math") {
+        this.mathExplorer = buildLiveMathExplorer(this.actions);
+        panel.append(this.mathExplorer.element);
+      } else if (sec.id === "noise") {
+        panel.append(this.buildHardwareNoiseCard());
       }
 
-      const tryChips = this.buildTryChips(section.id);
-      if (tryChips) wrap.append(tryChips);
-      if (section.id === "sphere") {
-        wrap.append(this.buildMiniSandbox());
+      for (const block of sec.blocks) {
+        panel.append(this.renderBlock(block, mathTargets));
       }
-      if (section.id === "math") {
-        wrap.append(this.buildEquationExplorer(), this.buildDeepDiveTabs());
-      }
-      enrichWithQuantumTerms(wrap, { maxPerTerm: 1 });
 
-      this.body.append(wrap);
+      if (sec.id === "math") {
+        panel.append(this.buildDeepDiveTabs());
+      }
+
+      enrichWithQuantumTerms(panel, { maxPerTerm: 1 });
+      this.tabPanels.set(sec.id, panel);
+      this.body.append(panel);
     }
 
-    this.body.append(this.buildGlossary());
+    // Glossary tab panel
+    const glossaryPanel = this.buildGlossary();
+    glossaryPanel.hidden = true;
+    this.tabPanels.set("glossary", glossaryPanel);
+    this.body.append(glossaryPanel);
 
     void this.loader()
       .then((katex) => {
-        for (const { el, tex } of mathNodes) {
-          try {
-            katex.render(tex, el, { throwOnError: false, displayMode: true });
-          } catch {
-            el.textContent = tex;
-          }
+        for (const { el, tex } of mathTargets) {
+          katex.render(tex, el, { displayMode: true, throwOnError: false });
         }
       })
       .catch(() => {
-        // leave the plain TeX text in place if KaTeX failed to load
+        // Leave plain TeX fallback
       });
+
+    if (this.lastSnap) this.updateState(this.lastSnap);
   }
 
-  private buildTryChips(sectionId: string): HTMLElement | null {
-    const presets: Record<
-      string,
-      readonly { label: string; theta: number; phi: number; t: number }[]
-    > = {
-      sphere: [
-        { label: "|+⟩ on the equator", theta: 90, phi: 0, t: 0 },
-        { label: "|−i⟩ phase state", theta: 90, phi: 270, t: 0 },
-        { label: "|1⟩ south pole", theta: 180, phi: 0, t: 0 },
-      ],
-      math: [
-        { label: "T-gate (+45° phase)", theta: 90, phi: 45, t: 0 },
-        { label: "Balanced 75/25 tilt", theta: 60, phi: 30, t: 0 },
-      ],
-      noise: [
-        { label: "T1/T2 decay (70 µs)", theta: 90, phi: 0, t: 70 },
-        { label: "Heavy mixed state (140 µs)", theta: 110, phi: 45, t: 140 },
-      ],
+  private buildGestureSimulatorCard(): HTMLElement {
+    const card = make("div", "qv-guide-widget");
+    const head = make("div", "qv-guide-widget__head");
+    head.append(make("span", "qv-guide-widget__kicker", "GESTURE SIMULATOR & LIVE TRACKER"));
+    this.gestureModeBadge = make("span", "qv-guide-widget__badge", "Preview mode");
+    head.append(this.gestureModeBadge);
+
+    const makeGaugeRow = (label: string, sub: string): { row: HTMLElement; fill: HTMLElement } => {
+      const row = make("div", "qv-gesture-row");
+      const top = make("div", "qv-gesture-row__top");
+      top.append(
+        make("span", "qv-gesture-row__name", label),
+        make("span", "qv-gesture-row__sub", sub),
+      );
+      const track = make("div", "qv-gesture-track");
+      const fill = make("div", "qv-gesture-fill");
+      track.append(fill);
+      row.append(top, track);
+      return { row, fill };
     };
-    const list = presets[sectionId];
-    if (!list) return null;
-    const row = make("div", "qv-try-chips");
-    row.append(make("span", "qv-try-chips__label", "Try this state:"));
-    for (const item of list) {
-      const btn = make("button", "qv-try-chip", item.label);
-      btn.type = "button";
-      btn.addEventListener("click", () => {
-        if (this.onLoadState) {
-          this.onLoadState(item.theta, item.phi, item.t, `Field Guide: ${item.label}`);
-        } else {
-          const p = new URLSearchParams({ theta: String(item.theta), phi: String(item.phi) });
-          if (item.t > 0) p.set("t", String(item.t));
-          window.location.hash = `#/play?${p.toString()}`;
-        }
-      });
-      row.append(btn);
-    }
-    return row;
+
+    const g1 = makeGaugeRow("Pinch + Vertical Move", "→ Polar θ");
+    const g2 = makeGaugeRow("Pinch + Wrist Tilt", "→ Phase φ");
+    const g3 = makeGaugeRow("Open Palm (Hold 1s)", "→ Measure");
+    this.pinchFill = g1.fill;
+    this.tiltFill = g2.fill;
+    this.palmFill = g3.fill;
+
+    // Tactile scrubbers so users without a webcam can preview each gesture directly
+    const scrubBox = make("div", "qv-gesture-scrub");
+    scrubBox.append(
+      make("p", "qv-guide-widget__sub", "Scrub to preview hand steering without a webcam:"),
+    );
+
+    const tRow = make("div", "qv-row");
+    const tLabel = make("label", "qv-row__label", "θ");
+    const tInput = make("input", "qv-range");
+    tInput.type = "range";
+    tInput.min = "0";
+    tInput.max = "180";
+    tInput.step = "1";
+    tInput.value = "0";
+    tInput.setAttribute("aria-label", "Preview vertical pinch angle theta");
+    const tOut = make("output", "qv-row__value", "0°");
+    tRow.append(tLabel, tInput, tOut);
+
+    const pRow = make("div", "qv-row");
+    const pLabel = make("label", "qv-row__label", "φ");
+    const pInput = make("input", "qv-range");
+    pInput.type = "range";
+    pInput.min = "0";
+    pInput.max = "360";
+    pInput.step = "1";
+    pInput.value = "0";
+    pInput.setAttribute("aria-label", "Preview wrist tilt phase phi");
+    const pOut = make("output", "qv-row__value", "0°");
+    pRow.append(pLabel, pInput, pOut);
+
+    this.gestureThetaInput = tInput;
+    this.gesturePhiInput = pInput;
+    this.gestureThetaOut = tOut;
+    this.gesturePhiOut = pOut;
+
+    const emitPreview = (which: "theta" | "phi"): void => {
+      const th = Number(tInput.value);
+      const ph = Number(pInput.value);
+      this.actions.loadState(th, ph, this.lastSnap?.noise.t ?? 0, "Gesture preview");
+      if (which === "theta") {
+        g1.fill.style.width = Math.round((th / 180) * 100) + "%";
+        this.actions.pulseControl("theta");
+      } else {
+        g2.fill.style.width = Math.round((ph / 360) * 100) + "%";
+        this.actions.pulseControl("phi");
+      }
+    };
+    tInput.addEventListener("input", () => emitPreview("theta"));
+    pInput.addEventListener("input", () => emitPreview("phi"));
+
+    const measureBtn = make(
+      "button",
+      "qv-btn qv-btn--sm qv-btn--primary",
+      "Simulate Open-Palm Measure",
+    );
+    measureBtn.type = "button";
+    measureBtn.addEventListener("click", () => {
+      g3.fill.style.width = "100%";
+      this.actions.measureNow("gesture preview");
+      this.actions.pulseControl("measure");
+      setTimeout(() => {
+        if (this.palmFill) this.palmFill.style.width = "0%";
+      }, 650);
+    });
+
+    scrubBox.append(tRow, pRow, measureBtn);
+    card.append(head, g1.row, g2.row, g3.row, scrubBox);
+    return card;
   }
 
-  private buildMiniSandbox(): HTMLElement {
-    const box = make("div", "qv-mini");
-    box.append(make("h4", "qv-mini__title", "Mini Bloch sandbox"));
+  private buildCameraChipBar(): HTMLElement {
+    const bar = make("div", "qv-cam-chips");
+    bar.append(make("span", "qv-cam-chips__label", "Camera angles:"));
+    for (const spec of CAMERA_CHIP_SPECS) {
+      bar.append(createStateChip(spec, this.actions));
+    }
+    return bar;
+  }
 
-    let thetaDeg = 60;
-    let phiDeg = 45;
+  private buildHardwareNoiseCard(): HTMLElement {
+    const card = make("div", "qv-guide-widget");
+    const head = make("div", "qv-guide-widget__head");
+    head.append(make("span", "qv-guide-widget__kicker", "LIVE DECOHERENCE SANDBOX (T₁ / T₂)"));
+    this.hwPurityText = make("span", "qv-guide-widget__badge", "|r| = 1.000 · Tr ρ² = 1.000");
+    head.append(this.hwPurityText);
 
-    const svgNS = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(svgNS, "svg");
-    svg.setAttribute("viewBox", "-110 -110 220 220");
-    svg.setAttribute("class", "qv-mini__svg");
-    svg.setAttribute("aria-label", "Live 2D Bloch projection");
-    svg.innerHTML = `
-      <circle cx="0" cy="0" r="84" fill="#faf8f3" stroke="#181816" stroke-width="1.2" stroke-opacity="0.35"/>
-      <ellipse cx="0" cy="0" rx="84" ry="26" fill="#3a827d" fill-opacity="0.10" stroke="#3a827d" stroke-width="1" stroke-dasharray="3 3"/>
-      <line x1="0" y1="-94" x2="0" y2="94" stroke="#93918c" stroke-width="1"/>
-      <line x1="-94" y1="0" x2="94" y2="0" stroke="#93918c" stroke-width="1"/>
-      <text x="0" y="-98" text-anchor="middle" font-family="Times New Roman, serif" font-size="12" fill="#181816">|0⟩</text>
-      <text x="0" y="108" text-anchor="middle" font-family="Times New Roman, serif" font-size="12" fill="#181816">|1⟩</text>
-      <text x="98" y="4" text-anchor="start" font-family="Times New Roman, serif" font-size="11" fill="#181816">|+⟩</text>
-      <line class="qv-mini__drop" x1="0" y1="0" x2="0" y2="0" stroke="#3a827d" stroke-width="1" stroke-dasharray="3 2"/>
-      <line class="qv-mini__vec" x1="0" y1="0" x2="0" y2="-84" stroke="#7c63d8" stroke-width="2.5" stroke-linecap="round"/>
-      <circle class="qv-mini__tip" cx="0" cy="-84" r="4.5" fill="#7c63d8"/>
-    `;
-
-    const vecLine = svg.querySelector<SVGLineElement>(".qv-mini__vec")!;
-    const dropLine = svg.querySelector<SVGLineElement>(".qv-mini__drop")!;
-    const tipDot = svg.querySelector<SVGCircleElement>(".qv-mini__tip")!;
-
-    const controls = make("div", "qv-mini__controls");
-    const makeSlider = (label: string, min: number, max: number, initial: number) => {
-      const row = make("label", "qv-mini__row");
-      const name = make("span", undefined, label);
+    const makeNoiseSlider = (
+      label: string,
+      min: number,
+      max: number,
+      val: number,
+      aria: string,
+    ): { row: HTMLElement; input: HTMLInputElement; out: HTMLElement } => {
+      const row = make("div", "qv-row");
+      const lbl = make("span", "qv-row__label", label);
       const input = make("input", "qv-range");
       input.type = "range";
       input.min = String(min);
       input.max = String(max);
-      input.value = String(initial);
-      const out = make("output", "qv-mini__val", `${initial}°`);
-      row.append(name, input, out);
+      input.step = "1";
+      input.value = String(val);
+      input.setAttribute("aria-label", aria);
+      const out = make("output", "qv-row__value", val + " µs");
+      row.append(lbl, input, out);
       return { row, input, out };
     };
 
-    const thetaS = makeSlider("θ", 0, 180, thetaDeg);
-    const phiS = makeSlider("φ", 0, 360, phiDeg);
+    const sT = makeNoiseSlider("t", 0, 300, 0, "Hardware demo elapsed time t");
+    const sT1 = makeNoiseSlider("T₁", 5, 300, 100, "Hardware demo T1 relaxation time");
+    const sT2 = makeNoiseSlider("T₂", 5, 200, 80, "Hardware demo T2 dephasing time");
 
-    const bars = make("div", "qv-mini__bars");
-    const p0Text = make("span", "qv-mini__prob");
-    const p1Text = make("span", "qv-mini__prob");
-    const p0Track = make("div", "qv-mini__track");
-    const p0Fill = make("div", "qv-mini__fill qv-mini__fill--purple");
-    p0Track.append(p0Fill);
-    bars.append(p0Text, p0Track, p1Text);
+    this.hwTInput = sT.input;
+    this.hwT1Input = sT1.input;
+    this.hwT2Input = sT2.input;
+    this.hwTOut = sT.out;
+    this.hwT1Out = sT1.out;
+    this.hwT2Out = sT2.out;
 
-    const loadBtn = make("button", "qv-btn qv-btn--sm qv-btn--primary", "Load in 3D Simulator →");
-    loadBtn.type = "button";
-    loadBtn.addEventListener("click", () => {
-      if (this.onLoadState) {
-        this.onLoadState(
-          thetaDeg,
-          phiDeg,
-          0,
-          `Loaded from Field Guide (θ=${thetaDeg}°, φ=${phiDeg}°)`,
-        );
-        this.close();
+    const emitNoise = (): void => {
+      const t = Number(sT.input.value);
+      const t1 = Number(sT1.input.value);
+      const t2 = clampT2(Number(sT2.input.value), t1);
+      // If currently at |0⟩, tilt to |+⟩ when user drags t > 0 so decay is immediately visible!
+      if (t > 0 && this.lastSnap && Math.sin(this.lastSnap.theta) < 1e-3) {
+        this.actions.loadState(90, 0, t, "Hardware noise demo");
       } else {
-        window.location.hash = `#/play?theta=${thetaDeg}&phi=${phiDeg}`;
-        this.close();
+        this.actions.setNoise({ t, t1, t2 });
       }
-    });
-
-    const update = (): void => {
-      thetaDeg = thetaS.input.valueAsNumber;
-      phiDeg = phiS.input.valueAsNumber;
-      thetaS.out.textContent = `${thetaDeg}°`;
-      phiS.out.textContent = `${phiDeg}°`;
-
-      const th = thetaDeg * DEG;
-      const ph = phiDeg * DEG;
-      const x = Math.sin(th) * Math.cos(ph);
-      const y = Math.sin(th) * Math.sin(ph);
-      const z = Math.cos(th);
-
-      // Isometric-like 2D projection onto the SVG circle
-      const px = (x * 0.92 + y * 0.36) * 84;
-      const py = (-z + y * 0.28) * 84;
-      const eqY = y * 0.28 * 84;
-
-      vecLine.setAttribute("x2", px.toFixed(1));
-      vecLine.setAttribute("y2", py.toFixed(1));
-      tipDot.setAttribute("cx", px.toFixed(1));
-      tipDot.setAttribute("cy", py.toFixed(1));
-      dropLine.setAttribute("x1", px.toFixed(1));
-      dropLine.setAttribute("y1", py.toFixed(1));
-      dropLine.setAttribute("x2", px.toFixed(1));
-      dropLine.setAttribute("y2", eqY.toFixed(1));
-
-      const p0 = Math.cos(th / 2) ** 2;
-      const p1 = 1 - p0;
-      p0Text.textContent = `P(|0⟩) = ${(p0 * 100).toFixed(1)}%`;
-      p1Text.textContent = `P(|1⟩) = ${(p1 * 100).toFixed(1)}%`;
-      p0Fill.style.width = `${(p0 * 100).toFixed(1)}%`;
+      this.actions.pulseControl("noise");
     };
 
-    thetaS.input.addEventListener("input", update);
-    phiS.input.addEventListener("input", update);
-    update();
+    sT.input.addEventListener("input", emitNoise);
+    sT1.input.addEventListener("input", emitNoise);
+    sT2.input.addEventListener("input", emitNoise);
 
-    controls.append(thetaS.row, phiS.row, bars, loadBtn);
-    const grid = make("div", "qv-mini__grid");
-    grid.append(svg, controls);
-    box.append(grid);
-    return box;
-  }
+    const purityTrack = make("div", "qv-gesture-track");
+    this.hwPurityBar = make("div", "qv-gesture-fill");
+    this.hwPurityBar.style.width = "100%";
+    purityTrack.append(this.hwPurityBar);
 
-  private buildEquationExplorer(): HTMLElement {
-    const box = make("div", "qv-eqexp");
-    box.append(make("h4", "qv-mini__title", "Symbol explorer (click any symbol)"));
-
-    const chips = make("div", "qv-eqexp__chips");
-    const card = make("div", "qv-eqexp__card");
-    const buttons: HTMLButtonElement[] = [];
-
-    const select = (idx: number): void => {
-      const item = EQUATION_SYMBOLS[idx];
-      buttons.forEach((b, i) => {
-        const active = i === idx;
-        b.classList.toggle("is-active", active);
-        b.setAttribute("aria-pressed", String(active));
-      });
-      card.innerHTML =
-        `<div class="qv-eqexp__name"><strong>${item.symbol}</strong> — ${item.name}</div>` +
-        `<p class="qv-eqexp__plain">${item.plainEnglish}</p>` +
-        `<p class="qv-eqexp__math">${item.mathDetail}</p>`;
-    };
-
-    EQUATION_SYMBOLS.forEach((item, idx) => {
-      const btn = make("button", "qv-eqexp__chip", item.symbol);
-      btn.type = "button";
-      btn.addEventListener("click", () => select(idx));
-      buttons.push(btn);
-      chips.append(btn);
+    const btnRow = make("div", "qv-guide-widget__foot");
+    const demoBtn = make("button", "qv-btn qv-btn--sm qv-btn--primary", "Show 80 µs Decay");
+    demoBtn.type = "button";
+    demoBtn.addEventListener("click", () => {
+      this.actions.loadState(90, 0, 80, "Hardware demo: 80 µs");
+      this.actions.pulseControl("noise");
     });
+    const cleanBtn = make("button", "qv-btn qv-btn--sm", "Restore Pure (t = 0)");
+    cleanBtn.type = "button";
+    cleanBtn.addEventListener("click", () => {
+      this.actions.setNoise({ t: 0 });
+      this.actions.pulseControl("noise");
+    });
+    btnRow.append(demoBtn, cleanBtn);
 
-    select(0);
-    box.append(chips, card);
-    return box;
+    card.append(head, sT.row, sT1.row, sT2.row, purityTrack, btnRow);
+    return card;
   }
 
   private buildDeepDiveTabs(): HTMLElement {
     const box = make("div", "qv-tabs");
     const head = make("div", "qv-tabs__head");
-    const tabButtons: HTMLButtonElement[] = [];
+    const body = make("p", "qv-tabs__body");
     const copyBtn = make("button", "qv-btn qv-btn--sm", "Copy summary");
     copyBtn.type = "button";
-    const body = make("p", "qv-tabs__body");
 
     let activeIdx = 0;
+    const tabButtons: HTMLButtonElement[] = [];
+
     const renderTab = (idx: number): void => {
       activeIdx = idx;
+      const tab = DEEP_DIVE_TABS[idx];
+      body.textContent = tab.body;
       tabButtons.forEach((b, i) => {
         b.classList.toggle("is-active", i === idx);
         b.setAttribute("aria-selected", String(i === idx));
       });
-      body.textContent = DEEP_DIVE_TABS[idx].body;
     };
 
     const list = make("div", "qv-tabs__list");
@@ -477,42 +722,47 @@ export class DocsDrawer {
   }
 
   private buildGlossary(): HTMLElement {
-    const wrap = make("section", "qv-doc");
+    const wrap = make("section", "qv-doc qv-doc-panel");
     wrap.id = "qv-doc-glossary";
-    wrap.tabIndex = -1;
-    wrap.append(make("h3", undefined, "Beginner glossary (16 core terms)"));
+    wrap.setAttribute("role", "tabpanel");
+    wrap.append(make("h3", "qv-doc__sticky", "Beginner glossary (16 core terms)"));
 
     const list = make("div", "qv-gloss");
     for (const entry of GLOSSARY_TERMS) {
       const details = make("details", "qv-gloss__item");
-      details.dataset.search =
-        `${entry.term} ${entry.symbol ?? ""} ${entry.category} ${entry.definition}`.toLowerCase();
-
       const summary = make("summary", "qv-gloss__summary");
       const termSpan = make("span", "qv-gloss__term", entry.term);
       const meta = make("span", "qv-gloss__meta", entry.symbol ?? entry.category);
       summary.append(termSpan, meta);
 
-      const def = make("p", "qv-gloss__def", entry.definition);
+      const def = make("p", "qv-gloss__def");
+      def.append(enrichTextWithChips(entry.definition, this.actions));
       details.append(summary, def);
       list.append(details);
     }
-
     wrap.append(list);
     return wrap;
   }
 
-  private buildBlock(block: Block, mathNodes: { el: HTMLElement; tex: string }[]): HTMLElement {
-    if (block.kind === "p") return make("p", undefined, block.text);
+  private renderBlock(block: Block, mathTargets: { el: HTMLElement; tex: string }[]): HTMLElement {
+    if (block.kind === "p") {
+      const p = make("p");
+      p.append(enrichTextWithChips(block.text, this.actions));
+      return p;
+    }
     if (block.kind === "list") {
       const ul = make("ul");
-      for (const item of block.items) ul.append(make("li", undefined, item));
+      for (const item of block.items) {
+        const li = make("li");
+        li.append(enrichTextWithChips(item, this.actions));
+        ul.append(li);
+      }
       return ul;
     }
     const figure = make("figure", "qv-doc__math");
-    const formula = make("div", undefined, block.tex);
-    mathNodes.push({ el: formula, tex: block.tex });
-    figure.append(formula);
+    const box = make("div", "qv-doc__tex", block.tex);
+    mathTargets.push({ el: box, tex: block.tex });
+    figure.append(box);
     if (block.caption) figure.append(make("figcaption", undefined, block.caption));
     return figure;
   }
