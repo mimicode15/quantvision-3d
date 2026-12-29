@@ -15,7 +15,7 @@
     "check-format": "prettier --check src"
   },
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "description": "",
   "private": "true",
   "type": "module",

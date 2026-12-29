@@ -2,10 +2,10 @@ import type { Vec3 } from "../math/quantum";
 import type { Noise } from "../math/decoherence";
 
 const RAW_URL: string | undefined = import.meta.env?.VITE_API_URL;
-const BASE_URL: string = (RAW_URL ?? (import.meta.env?.DEV ? "http://localhost:8000" : "")).replace(
-  /\/+$/,
-  "",
-);
+export const API_BASE_URL: string = (
+  RAW_URL ?? (import.meta.env?.DEV ? "http://localhost:8000" : "")
+).replace(/\/+$/, "");
+const BASE_URL: string = API_BASE_URL;
 
 export interface NoiseRequest extends Noise {
   theta: number;
@@ -65,10 +65,4 @@ export async function checkAgainstServer(
   } catch {
     return { status: "offline" };
   }
-}
-
-/** Fire-and-forget ping so a sleeping free-tier server starts waking up. */
-export function wakeServer(baseUrl: string = BASE_URL): void {
-  if (!baseUrl) return;
-  fetch(`${baseUrl}/health`).catch(() => {});
 }
