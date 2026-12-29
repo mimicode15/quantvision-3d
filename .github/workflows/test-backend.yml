@@ -6,10 +6,12 @@ on:
     paths:
       - "backend/**"
       - ".github/workflows/test-backend.yml"
+      - "shared/**"
   pull_request:
     paths:
       - "backend/**"
       - ".github/workflows/test-backend.yml"
+      - "shared/**"
 
 jobs:
   test:

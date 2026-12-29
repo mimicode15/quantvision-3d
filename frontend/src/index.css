@@ -2861,3 +2861,34 @@ body::after {
     transition: none;
   }
 }
+
+/* ---------- Mobile QA (390px): keep #/play within the viewport ---------- */
+@media (max-width: 719px) {
+  .qv-app {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 100%;
+  }
+
+  .qv-header {
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 10px;
+    min-width: 0;
+  }
+
+  .qv-nav {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .qv-stage,
+  .qv-dock {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* Leave room for the camera card so the layer toggles wrap instead of sliding under it. */
+  .qv-stagebar {
+    max-width: calc(100% - 148px);
+  }
+}

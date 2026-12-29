@@ -11,3 +11,34 @@ __pycache__/
 .DS_Store
 frontend/public/mediapipe/
 frontend/public/models/*.task
+
+# Local AI assistant notes
+CLAUDE.md
+.claude/
+
+# OS / editor clutter
+Thumbs.db
+ehthumbs.db
+*.swp
+.idea/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Node / frontend caches and coverage
+coverage/
+.eslintcache
+.vite/
+*.tsbuildinfo
+
+# Python caches, coverage and packaging
+*.pyo
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+build/

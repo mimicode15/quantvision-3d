@@ -11,12 +11,16 @@ import { PerfOverlay } from "./perf/PerfOverlay";
 import { parsePlayParams, startRouter, type Mount } from "./router";
 import { BlochScene } from "./scene/BlochScene";
 import { attachGestures } from "./vision/attachGestures";
+import { wakeServer } from "./api/wakeServer";
 import { startVision, type VisionHandle } from "./vision/startVision";
 
 const root = document.querySelector<HTMLDivElement>("#app");
 if (!root) throw new Error("#app is missing from index.html");
 
 installErrorBoundary();
+
+// Wake the Render backend (GET /health) once per session, without blocking startup.
+void wakeServer();
 setMarks(perfRequested());
 
 // Global 60fps Drafting-Lamp Grid Spotlight (disabled on touch / reduced-motion)
