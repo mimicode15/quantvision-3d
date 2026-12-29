@@ -124,3 +124,18 @@ done
 ## License
 
 Released under the [MIT License](LICENSE).
+
+## Try It: Shareable Deep Links
+
+Every simulator state is a URL. `theta` is the polar angle (0–180°), `phi` is the relative phase (0–360°), and `t` is the elapsed decoherence time in μs.
+
+| State | What you'll see | Link |
+|---|---|---|
+| \|0⟩ (north pole) | Always measures 0 | [Open](https://quantvision-3d.vercel.app/#/play?theta=0&phi=0) |
+| \|1⟩ (south pole) | Always measures 1 | [Open](https://quantvision-3d.vercel.app/#/play?theta=180&phi=0) |
+| \|+⟩ (equator) | 50/50 superposition | [Open](https://quantvision-3d.vercel.app/#/play?theta=90&phi=0) |
+| \|+i⟩ (equator, φ = 90°) | Same 50/50 odds, different phase | [Open](https://quantvision-3d.vercel.app/#/play?theta=90&phi=90) |
+| Tilted state | P(0) = cos²(θ/2) ≈ 25% | [Open](https://quantvision-3d.vercel.app/#/play?theta=120&phi=45) |
+| Decohering \|+⟩ | Vector shrinks inside, Tr ρ² < 1 | [Open](https://quantvision-3d.vercel.app/#/play?theta=90&phi=0&t=60) |
+
+Classroom labs built on these links are in [docs/CLASSROOM-LAB-SHEET.md](docs/CLASSROOM-LAB-SHEET.md).
