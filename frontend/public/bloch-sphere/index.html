@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bloch Sphere Simulator Guide — Single Qubits, Gates & T1/T2 Decoherence | QuantVision 3D</title>
+    <meta name="description" content="Learn how the Bloch sphere maps single-qubit states, polar angle θ, phase φ, unitary gates (H, X, Y, Z, S, T), Born-rule measurement, and T1/T2 decoherence, then open any state directly in QuantVision 3D." />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <link rel="canonical" href="https://quantvision-3d.vercel.app/bloch-sphere/" />
+
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="QuantVision 3D" />
+    <meta property="og:title" content="Bloch Sphere Simulator Guide — Single Qubits, Gates & T1/T2 Decoherence | QuantVision 3D" />
+    <meta property="og:description" content="Learn how the Bloch sphere maps single-qubit states, polar angle θ, phase φ, unitary gates (H, X, Y, Z, S, T), Born-rule measurement, and T1/T2 decoherence, then open any state directly in QuantVision 3D." />
+    <meta property="og:url" content="https://quantvision-3d.vercel.app/bloch-sphere/" />
+    <meta property="og:image" content="https://quantvision-3d.vercel.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Bloch Sphere Simulator Guide — Single Qubits, Gates & T1/T2 Decoherence | QuantVision 3D" />
+    <meta name="twitter:description" content="Learn how the Bloch sphere maps single-qubit states, polar angle θ, phase φ, unitary gates (H, X, Y, Z, S, T), Born-rule measurement, and T1/T2 decoherence, then open any state directly in QuantVision 3D." />
+    <meta name="twitter:image" content="https://quantvision-3d.vercel.app/og-image.png" />
+
+    <meta name="theme-color" content="#F7F4EC" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=4" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png?v=4" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=4" />
+    <link rel="stylesheet" href="/guides.css" />
+
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "LearningResource",
+      "name": "Bloch Sphere Guide & Single-Qubit Simulator",
+      "url": "https://quantvision-3d.vercel.app/bloch-sphere/",
+      "description": "Plain-English guide to the Bloch sphere, single-qubit superposition, unitary gates (H, X, Y, Z, S, T), Born-rule measurement, and T1/T2 decoherence, with direct links into the QuantVision 3D browser simulator.",
+      "isAccessibleForFree": true,
+      "license": "https://opensource.org/licenses/MIT",
+      "educationalLevel": [
+        "High School",
+        "Introductory Undergraduate"
+      ],
+      "about": [
+        "Bloch sphere",
+        "Qubit",
+        "Quantum gates",
+        "Quantum decoherence"
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What does the Bloch sphere represent?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The Bloch sphere is a 3D unit sphere mapping every possible state of a single qubit. Pure states lie on the surface (vector length |r| = 1), with |0⟩ at the north pole and |1⟩ at the south pole. Mixed states created by hardware noise sit inside the sphere (|r| < 1, purity Tr(ρ²) < 1)."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do θ and φ determine measurement outcomes?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "In the Z basis, the polar angle θ sets the Born-rule measurement probabilities: P(|0⟩) = cos²(θ/2) and P(|1⟩) = sin²(θ/2). The relative phase φ rotates the state around the equator without changing Z-basis odds directly, but it determines interference when subsequent gates such as Hadamard (H) are applied."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What happens to a qubit during T1 and T2 decoherence?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "T1 (energy relaxation) pulls the state toward |0⟩, while T2 (dephasing) shrinks its equatorial x and y components. Together they shorten the Bloch vector inside the unit sphere and reduce purity Tr(ρ²) below 1."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can a Bloch sphere show entanglement?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. A single Bloch sphere models only one qubit. Multi-qubit entanglement requires two or more qubits and is outside the single-qubit Bloch sphere representation."
+          }
+        }
+      ]
+    }
+  ]
+}
+    </script>
+  </head>
+  <body>
+    <header class="qvg-nav">
+  <div class="qvg-nav__inner">
+    <a class="qvg-brand" href="/">
+      <img src="/brand/logo.png" alt="" width="26" height="26" />
+      <span>QuantVision 3D</span>
+    </a>
+    <nav class="qvg-links" aria-label="Guides">
+      <a href="/bloch-sphere/" aria-current="page">Bloch Sphere Guide</a>
+      <a href="/teachers/">For Teachers</a>
+      <a href="/glossary/">Glossary</a>
+      <a href="/#/resources">Resources</a>
+      <a class="qvg-btn qvg-btn--primary qvg-btn--sm" href="/#/play">Launch Simulator →</a>
+    </nav>
+  </div>
+</header>
+    <main class="qvg-wrap">
+      <section class="qvg-hero">
+        <p class="qvg-kicker">Single-Qubit Reference</p>
+        <h1>The Bloch Sphere: A 3D Map of One Qubit</h1>
+        <p class="qvg-lead">
+          The Bloch sphere turns a single qubit’s complex amplitudes into a 3D arrow. Pure states sit on
+          the unit surface, quantum gates rotate that arrow, measurement snaps it to a pole, and
+          T₁/T₂ hardware noise shrinks it inside the sphere.
+        </p>
+        <div class="qvg-actions">
+          <a class="qvg-btn qvg-btn--primary" href="/#/play">Open 3D Bloch Sphere Simulator →</a>
+          <a class="qvg-btn" href="/teachers/">15-Minute Classroom Lab</a>
+        </div>
+        <div class="qvg-scope">
+          <strong>Scope note:</strong> QuantVision 3D models <strong>one qubit</strong> on the Bloch
+          sphere. Multi-qubit circuits and entanglement require two or more qubits and are outside
+          this tool’s scope. Decoherence slider values (T₁, T₂, t) are illustrative model parameters,
+          not calibrated to a specific processor.
+        </div>
+      </section>
+
+      <section class="qvg-section">
+        <h2>1. Pure State Coordinates (θ and φ)</h2>
+        <p>
+          Any pure single-qubit state can be written up to an unobservable global phase using two
+          angles on the unit sphere: the <strong>polar angle θ</strong> (0° at the north pole |0⟩ to
+          180° at the south pole |1⟩) and the <strong>relative phase φ</strong> (0° to 360° around
+          the equator).
+        </p>
+        <div class="qvg-formula" aria-label="Single-qubit Bloch sphere state equation">
+          |ψ⟩ = cos(θ / 2)|0⟩ + e<sup>iφ</sup> sin(θ / 2)|1⟩
+        </div>
+        <p>
+          When you measure in the computational (Z) basis, the Born rule depends only on θ:
+          <strong>P(|0⟩) = cos²(θ / 2)</strong> and <strong>P(|1⟩) = sin²(θ / 2)</strong>. Changing φ
+          alone leaves Z-basis odds unchanged, but it changes how amplitudes interfere after a later
+          gate.
+        </p>
+      </section>
+
+      <section class="qvg-section">
+        <h2>2. Single-Qubit Gates as 3D Rotations</h2>
+        <p>
+          Unitary gates are reversible rotations on the Bloch sphere that preserve the length of a
+          pure state vector (|r| = 1). In QuantVision 3D, hovering any gate previews its dashed
+          rotation arc before you click.
+        </p>
+        <div class="qvg-table-wrap">
+          <table class="qvg-table">
+            <thead>
+              <tr>
+                <th>Gate</th>
+                <th>Geometric Action on the Bloch Sphere</th>
+                <th>Example Effect</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>H</strong> (Hadamard)</td>
+                <td>180° rotation about the X + Z diagonal axis</td>
+                <td>Maps |0⟩ to equator superposition |+⟩ and turns phase into Z-basis interference</td>
+              </tr>
+              <tr>
+                <td><strong>X</strong> (Pauli-X)</td>
+                <td>180° rotation about the X axis</td>
+                <td>Quantum NOT: swaps |0⟩ and |1⟩</td>
+              </tr>
+              <tr>
+                <td><strong>Y</strong> (Pauli-Y)</td>
+                <td>180° rotation about the Y axis</td>
+                <td>Bit + phase flip between poles</td>
+              </tr>
+              <tr>
+                <td><strong>Z</strong> (Pauli-Z)</td>
+                <td>180° rotation about the Z axis</td>
+                <td>Flips relative phase by 180° (|+⟩ → |−⟩)</td>
+              </tr>
+              <tr>
+                <td><strong>S</strong> (Phase)</td>
+                <td>90° rotation about the Z axis</td>
+                <td>Shifts equator phase φ by +90° (|+⟩ → |+i⟩)</td>
+              </tr>
+              <tr>
+                <td><strong>T</strong> (π/8 Gate)</td>
+                <td>45° rotation about the Z axis</td>
+                <td>Shifts φ by +45°; in H → T → H, yields P(|0⟩) ≈ 85%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="qvg-section">
+        <h2>3. T₁ / T₂ Decoherence &amp; Mixed States</h2>
+        <p>
+          Real quantum processors interact with their environment. QuantVision’s <em>Hardware Reality
+          Check</em> applies thermal relaxation (<strong>T₁</strong>, energy decay toward |0⟩) and
+          dephasing (<strong>T₂</strong>, loss of equatorial phase coherence, with physical constraint
+          T₂ ≤ 2T₁). As elapsed time <em>t</em> increases, the state becomes a <strong>mixed state</strong>:
+          its 2×2 density matrix ρ loses off-diagonal coherence, purity <strong>Tr(ρ²)</strong> drops
+          below 1, and the Bloch vector shrinks into the interior of the sphere.
+        </p>
+        <p>
+          QuantVision’s client-side Kraus-channel math is cross-checked against IBM Qiskit Aer’s
+          thermal relaxation error model in automated parity tests.
+        </p>
+      </section>
+
+      <section class="qvg-section">
+        <h2>4. Shareable Simulator States</h2>
+        <p>
+          Every state in QuantVision 3D is encoded in the URL using <code>theta</code> (0–180°),
+          <code>phi</code> (0–360°), and optional decoherence time <code>t</code> (in µs). Open any
+          preset directly:
+        </p>
+        <div class="qvg-table-wrap">
+          <table class="qvg-table">
+            <thead>
+              <tr>
+                <th>State</th>
+                <th>What You Will See</th>
+                <th>Direct Link</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>|0⟩ (north pole)</td>
+                <td>θ = 0°, P(|0⟩) = 100%, pure surface state</td>
+                <td><a href="/#/play?theta=0&phi=0">Open |0⟩ →</a></td>
+              </tr>
+              <tr>
+                <td>|1⟩ (south pole)</td>
+                <td>θ = 180°, P(|1⟩) = 100%, pure surface state</td>
+                <td><a href="/#/play?theta=180&phi=0">Open |1⟩ →</a></td>
+              </tr>
+              <tr>
+                <td>|+⟩ (equator)</td>
+                <td>θ = 90°, φ = 0°, 50/50 superposition</td>
+                <td><a href="/#/play?theta=90&phi=0">Open |+⟩ →</a></td>
+              </tr>
+              <tr>
+                <td>|+i⟩ (equator, φ = 90°)</td>
+                <td>Same 50/50 Z-basis odds, 90° phase shift</td>
+                <td><a href="/#/play?theta=90&phi=90">Open |+i⟩ →</a></td>
+              </tr>
+              <tr>
+                <td>Tilted state (θ = 120°)</td>
+                <td>P(|0⟩) = cos²(60°) = 25%, P(|1⟩) = 75%</td>
+                <td><a href="/#/play?theta=120&phi=45">Open θ = 120° →</a></td>
+              </tr>
+              <tr>
+                <td>Decohering |+⟩ (t = 60 µs)</td>
+                <td>Shortened interior vector, uncertainty halo, Tr(ρ²) &lt; 1</td>
+                <td><a href="/#/play?theta=90&phi=0&t=60">Open t = 60 µs →</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="qvg-section">
+        <h2>Common Questions</h2>
+        <details class="qvg-details">
+          <summary>Does QuantVision require an account, install, or webcam?</summary>
+          <p>
+            No. Everything runs free in a modern browser with no login or installation. Mouse and
+            slider controls work on laptops, tablets, and phones. Optional webcam hand tracking
+            (MediaPipe) runs locally via WebAssembly so camera frames never leave the device.
+          </p>
+        </details>
+        <details class="qvg-details">
+          <summary>Is QuantVision a financial or quant-trading platform?</summary>
+          <p>
+            No. QuantVision 3D is strictly an educational quantum-computing visualizer for learning
+            single-qubit physics on the Bloch sphere.
+          </p>
+        </details>
+        <details class="qvg-details">
+          <summary>Why does QuantVision only model one qubit?</summary>
+          <p>
+            A single Bloch sphere represents a single qubit exactly. Multi-qubit systems and
+            entanglement cannot be drawn on one 3D sphere; once students master superposition, phase
+            interference, and decoherence here, they can move to circuit tools such as Qiskit or Quirk.
+          </p>
+        </details>
+      </section>
+    </main>
+    <footer class="qvg-footer">
+  <div class="qvg-wrap qvg-footer__inner">
+    <p>QuantVision 3D models a single qubit on the Bloch sphere. MIT-licensed open source.</p>
+    <div class="qvg-footer__links">
+      <a href="/">Home</a>
+      <a href="/#/play">3D Simulator</a>
+      <a href="/bloch-sphere/">Bloch Sphere Guide</a>
+      <a href="/teachers/">For Teachers</a>
+      <a href="/glossary/">Glossary</a>
+      <a href="https://github.com/mimicode15/quantvision-3d" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </div>
+  </div>
+</footer>
+<script defer src="/_vercel/insights/script.js"></script>
+  </body>
+</html>

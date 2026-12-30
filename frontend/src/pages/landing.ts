@@ -363,12 +363,20 @@ export function mountLanding(root: HTMLElement): () => void {
   // ---- Footer
   const footer = make("footer", "qvl-footer");
   const footerInner = make("div", "qvl-container qvl-footer__inner");
+  const footerGuides = make("nav", "qvl-footer__guides");
+  footerGuides.setAttribute("aria-label", "Static guides");
+  footerGuides.append(
+    link("Bloch Sphere Guide", "/bloch-sphere/", "qvl-footer__guide-link"),
+    link("For Teachers", "/teachers/", "qvl-footer__guide-link"),
+    link("Glossary", "/glossary/", "qvl-footer__guide-link"),
+  );
   footerInner.append(
     make(
       "p",
       "qvl-footer__note",
       "QuantVision models a single qubit. Multi-qubit entanglement requires two or more qubits and is outside the Bloch sphere representation.",
     ),
+    footerGuides,
     link("Launch playground", "#/play", "qvl-btn qvl-btn--sm"),
   );
   footer.append(footerInner);

@@ -1,0 +1,22 @@
+# QuantVision 3D
+
+> QuantVision 3D (https://quantvision-3d.vercel.app/) is a free, zero-install browser Bloch sphere simulator and single-qubit visualizer for introductory quantum computing education. It is not a financial or quantitative trading platform.
+
+## Core Capabilities
+- **3D Bloch sphere (Three.js):** Real-time single-qubit state vector with polar angle θ (0–180°), relative phase φ (0–360°), Born-rule probabilities P(|0⟩) = cos²(θ/2) and P(|1⟩) = sin²(θ/2), and a fading path trail.
+- **Unitary gates with ghost previews:** H, X, Y, Z, S, and T gates with dashed rotation arcs on hover and a 2×2 gate matrix sandbox.
+- **Measurement collapse:** Z-basis Born-rule sampling with a Z-axis ripple animation.
+- **T1 / T2 decoherence ("Hardware Reality Check"):** Thermal relaxation and dephasing shrink the Bloch vector inside the unit sphere as purity Tr(ρ²) drops below 1. Slider times are illustrative model values, not calibrated to a specific processor. Client-side Kraus-channel math is cross-checked against IBM Qiskit Aer in automated tests.
+- **Local webcam hand tracking (optional):** MediaPipe hand landmarks run locally in WebAssembly; camera frames never leave the browser. Mouse and slider controls work without a camera.
+- **Classroom-ready teaching layer:** 7-step Spotlight Walkthrough, live two-way Field Guide with 2×2 density matrix explorer, 14-term animated glossary, shareable URL deep links (#/play?theta=90&phi=45&t=60), and a printable 15-minute classroom lab sheet with a 5-question pre/post check.
+
+## Scope Limitations
+- Models **one qubit only** on the Bloch sphere. Multi-qubit systems, circuits, and entanglement are outside its scope.
+- T1 and T2 decoherence times are illustrative model parameters, not measurements of a specific quantum processor.
+
+## Key Pages
+- [Home & Simulator](https://quantvision-3d.vercel.app/): Launch the 3D Bloch sphere playground at /#/play
+- [Bloch Sphere Guide](https://quantvision-3d.vercel.app/bloch-sphere/): Answer-first guide to single-qubit states, gates, measurement, and T1/T2 decoherence with live deep links
+- [For Teachers & Classroom Lab](https://quantvision-3d.vercel.app/teachers/): Printable 15-minute classroom lab sheet (3 experiments + 5-question pre/post check + answer key)
+- [Quantum Glossary](https://quantvision-3d.vercel.app/glossary/): 14 plain-English single-qubit definitions with direct Bloch sphere links
+- [Source Code (MIT License)](https://github.com/mimicode15/quantvision-3d): TypeScript + Three.js frontend, FastAPI + NumPy verification backend, Qiskit Aer parity tests

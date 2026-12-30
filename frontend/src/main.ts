@@ -1,3 +1,4 @@
+import { inject } from "@vercel/analytics";
 import "katex/dist/katex.min.css";
 import "./index.css";
 import { createLayout, startApp, type AppHandle, type SceneLike } from "./app";
@@ -18,6 +19,7 @@ const root = document.querySelector<HTMLDivElement>("#app");
 if (!root) throw new Error("#app is missing from index.html");
 
 installErrorBoundary();
+inject();
 
 // Wake the Render backend (GET /health) once per session, without blocking startup.
 void wakeServer();

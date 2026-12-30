@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Single-Qubit Quantum Glossary — 14 Plain-English Definitions | QuantVision 3D</title>
+    <meta name="description" content="Plain-English glossary of 14 core single-qubit quantum computing terms: Bloch sphere, qubit, superposition, polar angle θ, phase φ, Hadamard gate, Born-rule measurement, density matrix, and T1/T2 decoherence." />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <link rel="canonical" href="https://quantvision-3d.vercel.app/glossary/" />
+
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="QuantVision 3D" />
+    <meta property="og:title" content="Single-Qubit Quantum Glossary — 14 Plain-English Definitions | QuantVision 3D" />
+    <meta property="og:description" content="Plain-English glossary of 14 core single-qubit quantum computing terms: Bloch sphere, qubit, superposition, polar angle θ, phase φ, Hadamard gate, Born-rule measurement, density matrix, and T1/T2 decoherence." />
+    <meta property="og:url" content="https://quantvision-3d.vercel.app/glossary/" />
+    <meta property="og:image" content="https://quantvision-3d.vercel.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Single-Qubit Quantum Glossary — 14 Plain-English Definitions | QuantVision 3D" />
+    <meta name="twitter:description" content="Plain-English glossary of 14 core single-qubit quantum computing terms: Bloch sphere, qubit, superposition, polar angle θ, phase φ, Hadamard gate, Born-rule measurement, density matrix, and T1/T2 decoherence." />
+    <meta name="twitter:image" content="https://quantvision-3d.vercel.app/og-image.png" />
+
+    <meta name="theme-color" content="#F7F4EC" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=4" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png?v=4" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=4" />
+    <link rel="stylesheet" href="/guides.css" />
+
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "DefinedTermSet",
+  "name": "QuantVision 3D Single-Qubit Quantum Glossary",
+  "url": "https://quantvision-3d.vercel.app/glossary/",
+  "description": "Plain-English definitions of 14 core single-qubit quantum computing concepts—from qubits, superposition, and Hadamard gates to density matrices and T1/T2 decoherence.",
+  "hasDefinedTerm": [
+    {
+      "@type": "DefinedTerm",
+      "name": "Qubit",
+      "description": "The fundamental unit of quantum information: unlike a classical 0-or-1 bit, a qubit lives anywhere on a continuous sphere of probability amplitudes.",
+      "url": "https://quantvision-3d.vercel.app/glossary/#qubit"
+    },
+    {
+      "@type": "DefinedTerm",
+      "name": "Bloch Sphere",
+      "description": "A 3D geometric map of every possible single-qubit state: pure states lie on the unit surface, while noisy mixed states sit inside the interior.",
+      "url": "https://quantvision-3d.vercel.app/glossary/#bloch-sphere"
+    },
+    {
+      "@type": "DefinedTerm",
+      "name": "Superposition",
+      "description": "A coherent linear blend of |0⟩ and |1⟩ before measurement. On the equator (θ = 90°), both outcomes are equally likely yet still interfere.",
+      "url": "https://quantvision-3d.vercel.app/glossary/#superposition"
+    },
+    {
+      "@type": "DefinedTerm",
+      "name": "Polar Angle θ",
+      "description": "The tilt down from the north pole |0⟩ (0°) to the south pole |1⟩ (180°). It directly controls measurement odds: P(|0⟩) = cos²(θ/2).",
+      "url": "https://quantvision-3d.vercel.app/glossary/#polar-theta"
+    },
+    {
+      "@type": "DefinedTerm",
+      "name": "Azimuthal Phase φ",
+      "description": "The longitude angle around the equator (0°–360°). Invisible to a direct Z-measurement, yet decisive whenever gates recombine amplitudes by interference.",
+      "url": "https://quantvision-3d.vercel.app/glossary/#phase-phi"
+    },
+    {
+      "@type": "DefinedTerm",
+      "name": "Unitary Gates",
+      "description": "Reversible quantum operations that rotate the state vector cleanly across the Bloch sphere without ever shrinking its length or losing information.",
+      "url": "https://quantvision-3d.vercel.app/glossary/#unitary-gates"
+    },
+    {
+      "@type": "DefinedTerm",
+      "name": "Hadamard Gate",
+      "description": "The signature superposition gate: a 180° rotation about the X+Z diagonal that turns |0⟩ into |+⟩ and maps interference back to the Z-axis.",
+      "url": "https://quantvision-3d.vercel.app/glossary/#hadamard"
+    },
+    {
+      "@type": "DefinedTerm",
+      "name": "Measurement Collapse",
+      "description": "Reading a qubit in the Z-basis forces a definite |0⟩ or |1⟩ outcome with Born-rule odds cos²(θ/2) and sin²(θ/2), snapping the vector straight to that pole.",
+      "url": "https://quantvision-3d.vercel.app/glossary/#measurement"
+    },
+    {
+      "@type": "DefinedTerm",
+      "name": "T1 / T2 Decoherence",
+      "description": "Real superconducting qubits leak energy toward |0⟩ (T1) and lose relative phase coherence (T2), causing the Bloch vector to shrink inward into a mixed state.",
+      "url": "https://quantvision-3d.vercel.app/glossary/#decoherence"
+    },
+    {
+      "@type": "DefinedTerm",
+      "name": "Density Matrix ρ",
+      "description": "A 2×2 matrix describing both pure and noisy states. Its diagonal holds Z-measurement probabilities; its off-diagonals measure quantum coherence.",
+      "url": "https://quantvision-3d.vercel.app/glossary/#density-matrix"
+    },
+    {
+      "@type": "DefinedTerm",
+      "name": "Pure State",
+      "description": "A state with complete phase coherence and zero classical uncertainty. Its Bloch vector reaches all the way to the unit surface (|r| = 1).",
+      "url": "https://quantvision-3d.vercel.app/glossary/#pure-state"
+    },
+    {
+      "@type": "DefinedTerm",
+      "name": "Mixed State",
+      "description": "A statistical blend created by hardware noise or entanglement with the environment. Its shortened Bloch vector sits inside the sphere with an uncertainty cloud.",
+      "url": "https://quantvision-3d.vercel.app/glossary/#mixed-state"
+    },
+    {
+      "@type": "DefinedTerm",
+      "name": "Qiskit Parity",
+      "description": "QuantVision cross-checks its local T1/T2 Kraus-channel math against IBM Qiskit thermal relaxation so every Bloch coordinate matches to floating-point precision.",
+      "url": "https://quantvision-3d.vercel.app/glossary/#qiskit-parity"
+    },
+    {
+      "@type": "DefinedTerm",
+      "name": "Local MediaPipe",
+      "description": "On-device hand-landmark tracking runs entirely inside your browser via WebAssembly—steering θ and φ with pinch gestures while video never leaves your computer.",
+      "url": "https://quantvision-3d.vercel.app/glossary/#mediapipe"
+    }
+  ]
+}
+    </script>
+  </head>
+  <body>
+    <header class="qvg-nav">
+  <div class="qvg-nav__inner">
+    <a class="qvg-brand" href="/">
+      <img src="/brand/logo.png" alt="" width="26" height="26" />
+      <span>QuantVision 3D</span>
+    </a>
+    <nav class="qvg-links" aria-label="Guides">
+      <a href="/bloch-sphere/">Bloch Sphere Guide</a>
+      <a href="/teachers/">For Teachers</a>
+      <a href="/glossary/" aria-current="page">Glossary</a>
+      <a href="/#/resources">Resources</a>
+      <a class="qvg-btn qvg-btn--primary qvg-btn--sm" href="/#/play">Launch Simulator →</a>
+    </nav>
+  </div>
+</header>
+    <main class="qvg-wrap">
+      <section class="qvg-hero">
+        <p class="qvg-kicker">Reference Dictionary</p>
+        <h1>Single-Qubit Quantum Glossary</h1>
+        <p class="qvg-lead">
+          Fourteen core quantum computing concepts explained in plain English. Every term links
+          straight to a live state on the QuantVision 3D Bloch sphere.
+        </p>
+        <div class="qvg-actions">
+          <a class="qvg-btn qvg-btn--primary" href="/#/play">Open 3D Simulator →</a>
+          <a class="qvg-btn" href="/bloch-sphere/">Read Bloch Sphere Guide</a>
+        </div>
+      </section>
+
+      <section class="qvg-section">
+        <div class="qvg-grid">
+        <article class="qvg-card" id="qubit">
+          <div class="qvg-card__head">
+            <h2 class="qvg-card__title">Qubit</h2>
+            <span class="qvg-symbol">|ψ⟩</span>
+          </div>
+          <p>The fundamental unit of quantum information: unlike a classical 0-or-1 bit, a qubit lives anywhere on a continuous sphere of probability amplitudes.</p>
+          <div class="qvg-card__foot">
+            <a class="qvg-btn qvg-btn--sm" href="/#/play?theta=60&phi=45">Open: Pure qubit state →</a>
+          </div>
+        </article>
+        <article class="qvg-card" id="bloch-sphere">
+          <div class="qvg-card__head">
+            <h2 class="qvg-card__title">Bloch Sphere</h2>
+            <span class="qvg-symbol">S²</span>
+          </div>
+          <p>A 3D geometric map of every possible single-qubit state: pure states lie on the unit surface, while noisy mixed states sit inside the interior.</p>
+          <div class="qvg-card__foot">
+            <a class="qvg-btn qvg-btn--sm" href="/#/play?theta=55&phi=35">Open: Bloch sphere coordinates →</a>
+          </div>
+        </article>
+        <article class="qvg-card" id="superposition">
+          <div class="qvg-card__head">
+            <h2 class="qvg-card__title">Superposition</h2>
+            <span class="qvg-symbol">α|0⟩ + β|1⟩</span>
+          </div>
+          <p>A coherent linear blend of |0⟩ and |1⟩ before measurement. On the equator (θ = 90°), both outcomes are equally likely yet still interfere.</p>
+          <div class="qvg-card__foot">
+            <a class="qvg-btn qvg-btn--sm" href="/#/play?theta=90&phi=0">Open: Equal superposition |+⟩ →</a>
+          </div>
+        </article>
+        <article class="qvg-card" id="polar-theta">
+          <div class="qvg-card__head">
+            <h2 class="qvg-card__title">Polar Angle θ</h2>
+            <span class="qvg-symbol">θ</span>
+          </div>
+          <p>The tilt down from the north pole |0⟩ (0°) to the south pole |1⟩ (180°). It directly controls measurement odds: P(|0⟩) = cos²(θ/2).</p>
+          <div class="qvg-card__foot">
+            <a class="qvg-btn qvg-btn--sm" href="/#/play?theta=120&phi=20">Open: Polar tilt θ = 120° →</a>
+          </div>
+        </article>
+        <article class="qvg-card" id="phase-phi">
+          <div class="qvg-card__head">
+            <h2 class="qvg-card__title">Azimuthal Phase φ</h2>
+            <span class="qvg-symbol">φ</span>
+          </div>
+          <p>The longitude angle around the equator (0°–360°). Invisible to a direct Z-measurement, yet decisive whenever gates recombine amplitudes by interference.</p>
+          <div class="qvg-card__foot">
+            <a class="qvg-btn qvg-btn--sm" href="/#/play?theta=90&phi=90">Open: Phase state |+i⟩ (φ = 90°) →</a>
+          </div>
+        </article>
+        <article class="qvg-card" id="unitary-gates">
+          <div class="qvg-card__head">
+            <h2 class="qvg-card__title">Unitary Gates</h2>
+            <span class="qvg-symbol">U</span>
+          </div>
+          <p>Reversible quantum operations that rotate the state vector cleanly across the Bloch sphere without ever shrinking its length or losing information.</p>
+          <div class="qvg-card__foot">
+            <a class="qvg-btn qvg-btn--sm" href="/#/play?theta=90&phi=0">Open: Hadamard rotation to |+⟩ →</a>
+          </div>
+        </article>
+        <article class="qvg-card" id="hadamard">
+          <div class="qvg-card__head">
+            <h2 class="qvg-card__title">Hadamard Gate</h2>
+            <span class="qvg-symbol">H</span>
+          </div>
+          <p>The signature superposition gate: a 180° rotation about the X+Z diagonal that turns |0⟩ into |+⟩ and maps interference back to the Z-axis.</p>
+          <div class="qvg-card__foot">
+            <a class="qvg-btn qvg-btn--sm" href="/#/play?theta=90&phi=0">Open: H|0⟩ = |+⟩ →</a>
+          </div>
+        </article>
+        <article class="qvg-card" id="measurement">
+          <div class="qvg-card__head">
+            <h2 class="qvg-card__title">Measurement Collapse</h2>
+            <span class="qvg-symbol">Mz</span>
+          </div>
+          <p>Reading a qubit in the Z-basis forces a definite |0⟩ or |1⟩ outcome with Born-rule odds cos²(θ/2) and sin²(θ/2), snapping the vector straight to that pole.</p>
+          <div class="qvg-card__foot">
+            <a class="qvg-btn qvg-btn--sm" href="/#/play?theta=0&phi=0">Open: Collapsed pole |0⟩ →</a>
+          </div>
+        </article>
+        <article class="qvg-card" id="decoherence">
+          <div class="qvg-card__head">
+            <h2 class="qvg-card__title">T1 / T2 Decoherence</h2>
+            <span class="qvg-symbol">T₁, T₂</span>
+          </div>
+          <p>Real superconducting qubits leak energy toward |0⟩ (T1) and lose relative phase coherence (T2), causing the Bloch vector to shrink inward into a mixed state.</p>
+          <div class="qvg-card__foot">
+            <a class="qvg-btn qvg-btn--sm" href="/#/play?theta=90&phi=0&t=70">Open: 70 µs T1/T2 decoherence →</a>
+          </div>
+        </article>
+        <article class="qvg-card" id="density-matrix">
+          <div class="qvg-card__head">
+            <h2 class="qvg-card__title">Density Matrix ρ</h2>
+            <span class="qvg-symbol">ρ</span>
+          </div>
+          <p>A 2×2 matrix describing both pure and noisy states. Its diagonal holds Z-measurement probabilities; its off-diagonals measure quantum coherence.</p>
+          <div class="qvg-card__foot">
+            <a class="qvg-btn qvg-btn--sm" href="/#/play?theta=75&phi=45&t=45">Open: Decohered density matrix ρ →</a>
+          </div>
+        </article>
+        <article class="qvg-card" id="pure-state">
+          <div class="qvg-card__head">
+            <h2 class="qvg-card__title">Pure State</h2>
+            <span class="qvg-symbol">Tr(ρ²) = 1</span>
+          </div>
+          <p>A state with complete phase coherence and zero classical uncertainty. Its Bloch vector reaches all the way to the unit surface (|r| = 1).</p>
+          <div class="qvg-card__foot">
+            <a class="qvg-btn qvg-btn--sm" href="/#/play?theta=45&phi=45">Open: Pure surface state →</a>
+          </div>
+        </article>
+        <article class="qvg-card" id="mixed-state">
+          <div class="qvg-card__head">
+            <h2 class="qvg-card__title">Mixed State</h2>
+            <span class="qvg-symbol">Tr(ρ²) < 1</span>
+          </div>
+          <p>A statistical blend created by hardware noise or entanglement with the environment. Its shortened Bloch vector sits inside the sphere with an uncertainty cloud.</p>
+          <div class="qvg-card__foot">
+            <a class="qvg-btn qvg-btn--sm" href="/#/play?theta=90&phi=30&t=90">Open: Mixed interior state →</a>
+          </div>
+        </article>
+        <article class="qvg-card" id="qiskit-parity">
+          <div class="qvg-card__head">
+            <h2 class="qvg-card__title">Qiskit Parity</h2>
+            <span class="qvg-symbol">≡</span>
+          </div>
+          <p>QuantVision cross-checks its local T1/T2 Kraus-channel math against IBM Qiskit thermal relaxation so every Bloch coordinate matches to floating-point precision.</p>
+          <div class="qvg-card__foot">
+            <a class="qvg-btn qvg-btn--sm" href="/#/play?theta=90&phi=45&t=60">Open: Verify T1/T2 parity →</a>
+          </div>
+        </article>
+        <article class="qvg-card" id="mediapipe">
+          <div class="qvg-card__head">
+            <h2 class="qvg-card__title">Local MediaPipe</h2>
+            <span class="qvg-symbol">21 pts</span>
+          </div>
+          <p>On-device hand-landmark tracking runs entirely inside your browser via WebAssembly—steering θ and φ with pinch gestures while video never leaves your computer.</p>
+          <div class="qvg-card__foot">
+            <a class="qvg-btn qvg-btn--sm" href="/#/play">Open simulator →</a>
+          </div>
+        </article>
+        </div>
+      </section>
+    </main>
+    <footer class="qvg-footer">
+  <div class="qvg-wrap qvg-footer__inner">
+    <p>QuantVision 3D models a single qubit on the Bloch sphere. MIT-licensed open source.</p>
+    <div class="qvg-footer__links">
+      <a href="/">Home</a>
+      <a href="/#/play">3D Simulator</a>
+      <a href="/bloch-sphere/">Bloch Sphere Guide</a>
+      <a href="/teachers/">For Teachers</a>
+      <a href="/glossary/">Glossary</a>
+      <a href="https://github.com/mimicode15/quantvision-3d" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </div>
+  </div>
+</footer>
+<script defer src="/_vercel/insights/script.js"></script>
+  </body>
+</html>
