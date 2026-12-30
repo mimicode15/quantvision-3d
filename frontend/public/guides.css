@@ -1,0 +1,416 @@
+/* QuantVision 3D — Shared stylesheet for static crawlable guides */
+:root {
+  --bg: #F7F4EC;
+  --bg-band: #EFECE2;
+  --surface: #FAF8F3;
+  --ink: #181816;
+  --muted: #57544D;
+  --accent: #7C63D8;
+  --accent-soft: rgba(124, 99, 216, 0.12);
+  --teal: #3A827D;
+  --teal-soft: rgba(58, 130, 125, 0.12);
+  --border: rgba(24, 24, 22, 0.12);
+  --border-strong: rgba(24, 24, 22, 0.22);
+  --serif: "Times New Roman", Times, Georgia, serif;
+  --sans: "Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(to right, rgba(24, 24, 22, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(24, 24, 22, 0.04) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+a {
+  color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  color: var(--teal);
+}
+
+.qvg-wrap {
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+/* Top navigation */
+.qvg-nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: rgba(247, 244, 236, 0.92);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+}
+
+.qvg-nav__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 14px 20px;
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.qvg-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.qvg-brand img {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  display: block;
+}
+
+.qvg-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.qvg-links a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.qvg-links a:hover,
+.qvg-links a[aria-current="page"] {
+  color: var(--ink);
+}
+
+.qvg-links a[aria-current="page"] {
+  font-weight: 600;
+  border-bottom: 2px solid var(--accent);
+  padding-bottom: 2px;
+}
+
+/* Buttons */
+.qvg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.qvg-btn:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+  transform: translateY(-1px);
+}
+
+.qvg-btn--primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
+}
+
+.qvg-btn--primary:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #FFFFFF;
+}
+
+.qvg-btn--sm {
+  padding: 7px 12px;
+  font-size: 0.8125rem;
+}
+
+/* Hero */
+.qvg-hero {
+  padding: 48px 0 32px;
+  border-bottom: 1px solid var(--border);
+}
+
+.qvg-kicker {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--teal);
+  margin: 0 0 12px;
+}
+
+.qvg-hero h1 {
+  font-family: var(--serif);
+  font-size: clamp(2rem, 4.5vw, 3rem);
+  line-height: 1.12;
+  margin: 0 0 16px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.qvg-lead {
+  font-size: 1.05rem;
+  color: var(--muted);
+  max-width: 68ch;
+  margin: 0 0 24px;
+}
+
+.qvg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* Scope notice */
+.qvg-scope {
+  margin: 24px 0;
+  padding: 14px 18px;
+  background: var(--bg-band);
+  border-left: 3px solid var(--teal);
+  border-radius: 0 8px 8px 0;
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+
+/* Sections */
+.qvg-section {
+  padding: 36px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.qvg-section h2 {
+  font-family: var(--serif);
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  line-height: 1.2;
+  margin: 0 0 14px;
+}
+
+.qvg-section h3 {
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  margin: 22px 0 8px;
+}
+
+.qvg-section p {
+  margin: 0 0 14px;
+  max-width: 72ch;
+}
+
+/* Cards & Grids */
+.qvg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.qvg-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.qvg-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.qvg-card__title {
+  font-family: var(--serif);
+  font-size: 1.2rem;
+  margin: 0;
+}
+
+.qvg-symbol {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.qvg-card p {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+
+.qvg-card__foot {
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+/* Formula callout */
+.qvg-formula {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px 20px;
+  margin: 18px 0;
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  overflow-x: auto;
+}
+
+/* Tables */
+.qvg-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 16px 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.qvg-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.qvg-table th,
+.qvg-table td {
+  text-align: left;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.qvg-table th {
+  background: var(--bg-band);
+  font-weight: 600;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.qvg-table tr:last-child td {
+  border-bottom: none;
+}
+
+/* Collapsible details (teacher answer key / FAQ) */
+details.qvg-details {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 18px;
+  margin: 12px 0;
+}
+
+details.qvg-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+details.qvg-details[open] summary {
+  margin-bottom: 10px;
+  color: var(--accent);
+}
+
+/* Ordered / unordered lists */
+.qvg-list {
+  margin: 10px 0 16px;
+  padding-left: 22px;
+  max-width: 72ch;
+}
+
+.qvg-list li {
+  margin-bottom: 8px;
+}
+
+/* Footer */
+.qvg-footer {
+  padding: 32px 0 48px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.qvg-footer__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.qvg-footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+/* Print styles for /teachers/ lab sheet */
+@media print {
+  body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    font-size: 11pt;
+  }
+  .qvg-nav,
+  .qvg-no-print {
+    display: none !important;
+  }
+  .qvg-hero {
+    padding: 0 0 12pt;
+  }
+  .qvg-section {
+    padding: 12pt 0;
+    break-inside: avoid;
+  }
+  .qvg-card,
+  .qvg-table-wrap,
+  details.qvg-details {
+    box-shadow: none;
+    border-color: #CCCCCC;
+  }
+  a::after {
+    content: "";
+  }
+}

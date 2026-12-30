@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+title: "QuantVision 3D: Browser Single-Qubit Bloch Sphere Simulator"
+message: "If you use QuantVision 3D in a classroom, workshop, or paper, please cite it using this metadata."
+type: software
+authors:
+  - alias: "mimicode15"
+repository-code: "https://github.com/mimicode15/quantvision-3d"
+url: "https://quantvision-3d.vercel.app/"
+abstract: >-
+  QuantVision 3D is a free, zero-install browser simulator for exploring a single
+  qubit on the 3D Bloch sphere. It supports unitary gates (H, X, Y, Z, S, T) with
+  ghost rotation previews, Born-rule Z-basis measurement collapse, T1/T2 thermal
+  relaxation and dephasing noise with purity visualization (cross-checked against
+  Qiskit Aer), local on-device MediaPipe hand-gesture control, shareable deep links,
+  and a 15-minute classroom lab sheet.
+keywords:
+  - quantum-computing
+  - bloch-sphere
+  - qubit
+  - quantum-education
+  - decoherence
+  - threejs
+license: MIT
+date-released: "2026-12-30"

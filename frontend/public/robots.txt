@@ -1,0 +1,18 @@
+# QuantVision 3D — https://quantvision-3d.vercel.app/
+User-agent: *
+Allow: /
+
+# Explicitly allow AI search crawlers for citation and discovery
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+Sitemap: https://quantvision-3d.vercel.app/sitemap.xml

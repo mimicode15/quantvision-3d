@@ -4,12 +4,46 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-    <title>QuantVision — See the Invisible</title>
+    <title>QuantVision 3D — Free Bloch Sphere Simulator &amp; Single-Qubit Visualizer</title>
 
     <meta
       name="description"
-      content="QuantVision: explore quantum mechanics through interactive 3D visualization, quantum gates, and hardware noise."
+      content="Free browser 3D Bloch sphere simulator for learning qubits, quantum gates (H, X, Y, Z, S, T), Born-rule measurement, and T1/T2 decoherence. No install or login. Includes local webcam hand tracking and a 15-minute classroom lab."
     />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <link rel="canonical" href="https://quantvision-3d.vercel.app/" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="QuantVision 3D" />
+    <meta
+      property="og:title"
+      content="QuantVision 3D — Free Bloch Sphere Simulator &amp; Single-Qubit Visualizer"
+    />
+    <meta
+      property="og:description"
+      content="Steer a single qubit on a 3D Bloch sphere in your browser. Apply quantum gates, measure Born-rule collapse, and watch T1/T2 decoherence shrink purity inside the sphere—free, with no install or login."
+    />
+    <meta property="og:url" content="https://quantvision-3d.vercel.app/" />
+    <meta property="og:image" content="https://quantvision-3d.vercel.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="QuantVision 3D Bloch sphere simulator showing single-qubit state vector, gates, and T1/T2 decoherence"
+    />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="QuantVision 3D — Free Bloch Sphere Simulator &amp; Single-Qubit Visualizer"
+    />
+    <meta
+      name="twitter:description"
+      content="Free browser 3D Bloch sphere simulator for qubits, quantum gates, measurement collapse, and T1/T2 decoherence—with local hand tracking and a 15-minute classroom lab."
+    />
+    <meta name="twitter:image" content="https://quantvision-3d.vercel.app/og-image.png" />
 
     <!-- QuantVision branding -->
     <meta name="theme-color" content="#F7F4EC" />
@@ -22,16 +56,62 @@
       rel="stylesheet"
     />
 
-    <!-- Favicons -->
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=3" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png?v=3" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />
+    <!-- Favicons (hand-drawn in Clip Studio Paint) -->
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=4" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png?v=4" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=4" />
+
+    <!-- Structured Data (JSON-LD) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": ["WebApplication", "LearningResource"],
+            "@id": "https://quantvision-3d.vercel.app/#app",
+            "name": "QuantVision 3D",
+            "alternateName": "QuantVision Bloch Sphere Simulator",
+            "url": "https://quantvision-3d.vercel.app/",
+            "description": "A free, zero-install browser 3D Bloch sphere simulator for exploring single-qubit superposition, unitary gates (H, X, Y, Z, S, T), Born-rule measurement, and illustrative T1/T2 decoherence.",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Any (Web Browser)",
+            "isAccessibleForFree": true,
+            "license": "https://opensource.org/licenses/MIT",
+            "image": "https://quantvision-3d.vercel.app/og-image.png",
+            "learningResourceType": ["Simulation", "Lab Activity", "Glossary"],
+            "educationalLevel": ["High School", "Introductory Undergraduate"],
+            "educationalUse": ["Classroom Demonstration", "Self-Study", "Lab Exercise"],
+            "about": [
+              "Bloch sphere",
+              "Qubit",
+              "Quantum superposition",
+              "Quantum logic gates",
+              "Quantum decoherence"
+            ],
+            "sameAs": ["https://github.com/mimicode15/quantvision-3d"]
+          }
+        ]
+      }
+    </script>
   </head>
 
   <body>
     <div id="app"></div>
-    <noscript>QuantVision needs JavaScript to run.</noscript>
+    <noscript>
+      <main style="max-width:720px;margin:48px auto;padding:0 20px;font-family:Montserrat,sans-serif;color:#181816;background:#F7F4EC;">
+        <h1 style="font-family:'Times New Roman',Times,serif;">QuantVision 3D — Bloch Sphere Simulator</h1>
+        <p>
+          QuantVision 3D is a free browser simulator for exploring a single qubit on the 3D Bloch sphere,
+          including quantum gates (H, X, Y, Z, S, T), Born-rule measurement, and T1/T2 decoherence.
+          Enable JavaScript to launch the 3D simulator, or read the static guides below:
+        </p>
+        <ul>
+          <li><a href="/bloch-sphere/">Bloch Sphere &amp; Single-Qubit Guide</a></li>
+          <li><a href="/teachers/">For Teachers: 15-Minute Classroom Lab Sheet</a></li>
+          <li><a href="/glossary/">Single-Qubit Quantum Glossary</a></li>
+        </ul>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
